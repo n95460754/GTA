@@ -1,0 +1,76 @@
+cmake_minimum_required(VERSION 3.16)
+project(NextGenOpenWorld VERSION 0.1.0 LANGUAGES CXX)
+
+set(CMAKE_CXX_STANDARD 17)
+set(CMAKE_CXX_STANDARD_REQUIRED ON)
+set(CMAKE_CXX_EXTENSIONS OFF)
+if(NOT CMAKE_BUILD_TYPE)
+  set(CMAKE_BUILD_TYPE Release CACHE STRING "" FORCE)
+endif()
+
+option(NGOW_BUILD_TESTS "Build unit tests" ON)
+option(NGOW_WARNINGS_AS_ERRORS "Treat warnings as errors" OFF)
+
+find_package(SDL2 REQUIRED)
+find_package(OpenGL REQUIRED)
+find_package(Threads REQUIRED)
+
+# Core library: everything except the executable entry point (so tests can link it).
+add_library(ngow_core STATIC
+  Engine/Render/GLFuncs.cpp
+  Engine/Render/RendererGL33.cpp
+  Engine/Render/RendererLegacyGL.cpp
+  Platform/PlatformSDL.cpp
+  Physics/Collision.cpp
+  World/City.cpp
+  World/Environment.cpp
+  Vehicles/Vehicle.cpp
+  Characters/Character.cpp
+  AI/Traffic.cpp
+  AI/Pedestrians.cpp
+  AI/Police.cpp
+  Missions/Missions.cpp
+  Audio/Audio.cpp
+  UI/Hud.cpp
+  Game/World.cpp
+  Game/Settings.cpp
+  Game/SaveGame.cpp
+  Game/Game.cpp
+)
+target_include_directories(ngow_core PUBLIC ${CMAKE_SOURCE_DIR})
+if(TARGET SDL2::SDL2)
+  target_link_libraries(ngow_core PUBLIC SDL2::SDL2)
+else()
+  target_include_directories(ngow_core PUBLIC ${SDL2_INCLUDE_DIRS})
+  target_link_libraries(ngow_core PUBLIC ${SDL2_LIBRARIES})
+endif()
+target_link_libraries(ngow_core PUBLIC OpenGL::GL Threads::Threads)
+
+if(MSVC)
+  target_compile_options(ngow_core PRIVATE /W4)
+else()
+  target_compile_options(ngow_core PRIVATE -Wall -Wextra -Wno-unused-parameter -Wno-missing-field-initializers)
+  if(NGOW_WARNINGS_AS_ERRORS)
+    target_compile_options(ngow_core PRIVATE -Werror)
+  endif()
+endif()
+
+add_executable(NextGenOpenWorld Game/main.cpp)
+target_link_libraries(NextGenOpenWorld PRIVATE ngow_core)
+if(TARGET SDL2::SDL2main)
+  target_link_libraries(NextGenOpenWorld PRIVATE SDL2::SDL2main)
+endif()
+if(WIN32)
+  set_target_properties(NextGenOpenWorld PROPERTIES WIN32_EXECUTABLE ON)
+endif()
+
+if(NGOW_BUILD_TESTS)
+  enable_testing()
+  add_executable(ngow_tests Tests/tests.cpp)
+  target_link_libraries(ngow_tests PRIVATE ngow_core)
+  add_test(NAME unit_tests COMMAND ngow_tests)
+  add_test(NAME simulation_selftest COMMAND NextGenOpenWorld --selftest=150)
+endif()
+
+install(TARGETS NextGenOpenWorld RUNTIME DESTINATION bin)
+install(FILES README.md INSTALLATION.md PLATFORM_SUPPORT.md DESTINATION share/doc/nextgen-open-world OPTIONAL)

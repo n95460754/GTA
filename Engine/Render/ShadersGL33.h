@@ -1,0 +1,355 @@
+// GLSL 3.30 shaders for the modern renderer. Kept as C++ raw strings so the game ships as a
+// single self-contained executable (no loose shader files to lose or mismatch).
+#pragma once
+
+namespace tw {
+namespace shaders {
+
+static const char* kBoxVS = R"GLSL(
+#version 330 core
+layout(location=0) in vec3 aPos;
+layout(location=1) in vec3 aNrm;
+layout(location=2) in vec4 iR0;
+layout(location=3) in vec4 iR1;
+layout(location=4) in vec4 iR2;
+layout(location=5) in vec4 iCol;
+uniform mat4 uViewProj;
+uniform float uTime;
+uniform float uWind;
+out vec3 vWorld; out vec3 vNrm; out vec4 vCol; out vec3 vLocal; out vec3 vLocalN; out vec3 vScale;
+void main(){
+    vec4 p = vec4(aPos, 1.0);
+    vec3 w = vec3(dot(iR0,p), dot(iR1,p), dot(iR2,p));
+    mat3 M = mat3(iR0.x, iR1.x, iR2.x,  iR0.y, iR1.y, iR2.y,  iR0.z, iR1.z, iR2.z);
+    vec3 sc = vec3(length(M[0]), length(M[1]), length(M[2]));
+    float mat = floor(iCol.w + 0.0005);
+    if (mat == 5.0) {
+        float h = clamp(aPos.y + 0.5, 0.0, 1.0);
+        w.x += sin(uTime*1.7 + w.x*0.3 + w.z*0.2) * 0.12 * h * uWind;
+        w.z += cos(uTime*1.3 + w.z*0.3) * 0.08 * h * uWind;
+    }
+    vWorld = w; vNrm = normalize(M * aNrm);
+    vCol = vec4(pow(max(iCol.rgb, vec3(0.0)), vec3(2.2)), iCol.w);
+    vLocal = aPos * sc; vLocalN = aNrm; vScale = sc;
+    gl_Position = uViewProj * vec4(w, 1.0);
+}
+)GLSL";
+
+static const char* kBoxFS = R"GLSL(
+#version 330 core
+in vec3 vWorld; in vec3 vNrm; in vec4 vCol; in vec3 vLocal; in vec3 vLocalN; in vec3 vScale;
+out vec4 oColor;
+uniform vec3 uCamPos, uSunDir, uSunColor, uAmbSky, uAmbGround, uSkyTop, uSkyHorizon, uFogColor;
+uniform float uFogDensity, uNight, uWet, uTime;
+uniform sampler2DShadow uShadowMap;
+uniform mat4 uShadowVP;
+uniform int uShadowOn;
+uniform int uNumLights;
+uniform vec4 uLightPos[32];
+uniform vec4 uLightCol[32];
+uniform int uSpotOn;
+uniform vec3 uSpotPos, uSpotDir, uSpotCol;
+uniform float uSpotCos;
+
+float hash12(vec2 p){ vec3 p3 = fract(vec3(p.xyx)*0.1031); p3 += dot(p3, p3.yzx+33.33); return fract((p3.x+p3.y)*p3.z); }
+float noise(vec2 p){ vec2 i=floor(p), f=fract(p); f=f*f*(3.0-2.0*f);
+    float a=hash12(i), b=hash12(i+vec2(1,0)), c=hash12(i+vec2(0,1)), d=hash12(i+vec2(1,1));
+    return mix(mix(a,b,f.x), mix(c,d,f.x), f.y); }
+vec3 sky(vec3 d){
+    float t = clamp(d.y*1.6, 0.0, 1.0);
+    vec3 c = mix(uSkyHorizon, uSkyTop, sqrt(t));
+    if (d.y < 0.0) c = mix(uSkyHorizon, uAmbGround*0.6, clamp(-d.y*3.0, 0.0, 1.0));
+    c += uSunColor * pow(max(dot(d, uSunDir), 0.0), 300.0) * 3.0;
+    return c;
+}
+float shadowFactor(vec3 wp, vec3 N){
+    if (uShadowOn == 0) return 1.0;
+    vec4 sp = uShadowVP * vec4(wp + N*0.12, 1.0);
+    vec3 p = sp.xyz / sp.w * 0.5 + 0.5;
+    if (p.x<0.0 || p.x>1.0 || p.y<0.0 || p.y>1.0 || p.z>1.0) return 1.0;
+    vec2 ts = 1.0 / vec2(textureSize(uShadowMap, 0));
+    float s = 0.0;
+    for (int x=-1; x<=1; x++) for (int y=-1; y<=1; y++)
+        s += texture(uShadowMap, vec3(p.xy + vec2(x,y)*ts, p.z - 0.0012));
+    return s / 9.0;
+}
+void main(){
+    vec3 N = normalize(vNrm);
+    vec3 albedo = vCol.rgb;
+    float m = floor(vCol.w + 0.0005);
+    float seed = fract(vCol.w);
+    float rough = 0.85, f0 = 0.03, refl = 0.0;
+    vec3 emit = vec3(0.0);
+    vec3 an = abs(vLocalN);
+    bool top = vLocalN.y > 0.5;
+
+    if (m == 1.0) {
+        if (an.y < 0.5) {
+            vec2 fc = an.x > 0.5 ? vec2(vLocal.z, vLocal.y) : vec2(vLocal.x, vLocal.y);
+            float faceW = an.x > 0.5 ? vScale.z : vScale.x;
+            float floorH = 3.6, winW = 2.2 + seed*2.2;
+            float yb = fc.y + vScale.y*0.5;
+            vec2 cell = vec2(fc.x/winW + 0.5, yb/floorH);
+            vec2 f = fract(cell); vec2 id = floor(cell);
+            float curtain = step(0.6, seed);
+            float wx0 = mix(0.14, 0.03, curtain), wy0 = mix(0.24, 0.08, curtain);
+            float win = step(wx0,f.x)*step(f.x,1.0-wx0)*step(wy0,f.y)*step(f.y,0.88)
+                      * step(1.0,id.y) * step(yb, vScale.y-1.2) * step(abs(fc.x), faceW*0.5-0.7);
+            if (win > 0.5) {
+                albedo = vec3(0.04,0.06,0.08) + albedo*0.12;
+                rough = 0.06; f0 = 0.09; refl = 0.75;
+                float h = hash12(id + vec2(seed*91.0, an.x*7.0 + (vLocalN.x+vLocalN.z)*3.0));
+                float lit = step(0.56, h);
+                vec3 wc = mix(vec3(1.0,0.75,0.45), vec3(0.7,0.85,1.0), step(0.86, h));
+                emit = wc * lit * uNight * 1.6;
+            } else {
+                albedo *= 0.88 + 0.12*step(0.5, fract(cell.y*0.5));
+            }
+        }
+    } else if (m == 2.0) {
+        emit = albedo; albedo *= 0.1;
+    } else if (m == 3.0) {
+        rough = 0.22; f0 = 0.05; refl = 0.35;
+    } else if (m == 4.0) {
+        rough = 0.04; f0 = 0.08; refl = 0.9; albedo *= 0.2;
+    } else if (m == 5.0) {
+        albedo *= 0.75 + 0.5*noise(vWorld.xz*0.9 + vWorld.y*1.3);
+    } else if ((m == 6.0 || m == 12.0) && top) {
+        float n = noise(vWorld.xz*0.9)*0.05 + noise(vWorld.xz*0.06)*0.07;
+        albedo = vec3(0.035,0.036,0.04) + n*0.4; rough = 0.75;
+        float ax = abs(vLocal.x), z = vLocal.z;
+        if (m == 6.0) {
+            if (ax > 0.12 && ax < 0.34) albedo = vec3(0.55,0.38,0.03);
+            if ((abs(ax-5.0) < 0.12 && fract(z/6.0) < 0.5) || abs(ax-9.2) < 0.12) albedo = vec3(0.6);
+        } else {
+            float hw = vScale.x*0.5;
+            if (ax < 0.5 && fract(z/30.0) < 0.5) albedo = vec3(0.85);
+            if (abs(ax-(hw-2.0)) < 0.4) albedo = vec3(0.85);
+            if (abs(z) > vScale.z*0.5-40.0 && abs(z) < vScale.z*0.5-10.0 && fract(vLocal.x/3.0) < 0.5 && ax < hw-5.0) albedo = vec3(0.85);
+        }
+    } else if (m == 7.0 && top) {
+        float n = noise(vWorld.xz*0.9)*0.05;
+        albedo = vec3(0.035,0.036,0.04) + n*0.4; rough = 0.75;
+        float ax = abs(vLocal.x), az = abs(vLocal.z);
+        float cw = step(6.6,az)*step(az,9.0)*step(ax,6.2)*step(0.5,fract(vLocal.x/1.2))
+                 + step(6.6,ax)*step(ax,9.0)*step(az,6.2)*step(0.5,fract(vLocal.z/1.2));
+        if (cw > 0.5) albedo = vec3(0.6);
+    } else if (m == 8.0) {
+        if (top) {
+            vec2 p = vWorld.xz; float t = uTime;
+            float nx = (noise(p*0.12 + vec2(t*0.25, t*0.1)) - 0.5)*0.5 + sin(p.x*0.35 + t*1.4)*0.05 + (noise(p*0.9+t)-0.5)*0.12;
+            float nz = (noise(p*0.14 - vec2(t*0.2, -t*0.15)) - 0.5)*0.5 + cos(p.y*0.3 + t*1.1)*0.05 + (noise(p*0.8-t)-0.5)*0.12;
+            N = normalize(vec3(nx, 1.0, nz));
+        }
+        rough = 0.03; f0 = 0.03; refl = 1.0;
+    } else if (m == 9.0) {
+        albedo *= 0.78 + 0.35*noise(vWorld.xz*0.25) + 0.12*noise(vWorld.xz*2.0);
+    } else if (m == 10.0 && top) {
+        vec2 g = fract(vWorld.xz/1.5);
+        float line = step(g.x, 0.04) + step(g.y, 0.04);
+        albedo *= 1.0 - 0.25*min(line, 1.0);
+        albedo *= 0.92 + 0.12*noise(vWorld.xz*0.5);
+    } else if (m == 13.0) {
+        rough = 0.3; f0 = 0.4; refl = 0.35;
+    } else if (m == 11.0) {
+        rough = 0.6; f0 = 0.03;
+    }
+
+    float wetMask = (top && (m==6.0||m==7.0||m==10.0||m==12.0||m==9.0)) ? uWet : uWet*0.35;
+    if (m != 8.0 && m != 2.0) {
+        albedo *= 1.0 - 0.4*wetMask;
+        rough = mix(rough, 0.05, wetMask*0.9);
+        refl = max(refl, wetMask*0.6);
+        f0 = mix(f0, 0.07, wetMask);
+    }
+
+    vec3 V = normalize(uCamPos - vWorld);
+    float sh = shadowFactor(vWorld, N);
+    float ndl = max(dot(N, uSunDir), 0.0);
+    vec3 H = normalize(uSunDir + V);
+    float shin = mix(4.0, 900.0, pow(1.0-rough, 2.0));
+    float specN = (shin + 8.0) / 25.13;
+    float fres = f0 + (1.0-f0)*pow(1.0 - max(dot(N,V), 0.0), 5.0);
+    vec3 amb = mix(uAmbGround, uAmbSky, N.y*0.5 + 0.5);
+    vec3 col = albedo*(uSunColor*ndl*sh + amb) + uSunColor*pow(max(dot(N,H),0.0), shin)*specN*fres*sh*ndl;
+    if (refl > 0.0) {
+        vec3 R = reflect(-V, N);
+        col = mix(col, sky(R), clamp(fres*refl*1.4, 0.0, 1.0));
+    }
+    for (int i = 0; i < uNumLights; i++) {
+        vec3 L = uLightPos[i].xyz - vWorld;
+        float d = length(L), r = uLightPos[i].w;
+        if (d < r) {
+            L /= d;
+            float att = 1.0 - d/r; att *= att;
+            float nl = max(dot(N, L), 0.0);
+            vec3 h = normalize(L + V);
+            float s = pow(max(dot(N,h),0.0), shin)*specN;
+            col += uLightCol[i].rgb * att * (albedo*nl + s*fres*3.0*nl);
+        }
+    }
+    if (uSpotOn == 1) {
+        vec3 L = uSpotPos - vWorld; float d = length(L); L /= d;
+        float cs = dot(-L, uSpotDir);
+        if (cs > uSpotCos) {
+            float k = smoothstep(uSpotCos, mix(uSpotCos, 1.0, 0.35), cs);
+            col += uSpotCol * k * (albedo + vec3(0.05)) * max(dot(N, L), 0.0) * (2500.0/(d*d + 400.0));
+        }
+    }
+    col += emit;
+    float dist = length(uCamPos - vWorld);
+    float fog = 1.0 - exp(-dist * uFogDensity);
+    col = mix(col, uFogColor, clamp(fog, 0.0, 1.0));
+    oColor = vec4(col, 1.0);
+}
+)GLSL";
+
+static const char* kShadowVS = R"GLSL(
+#version 330 core
+layout(location=0) in vec3 aPos;
+layout(location=2) in vec4 iR0;
+layout(location=3) in vec4 iR1;
+layout(location=4) in vec4 iR2;
+layout(location=5) in vec4 iCol;
+uniform mat4 uViewProj;
+void main(){
+    vec4 p = vec4(aPos, 1.0);
+    float mat = floor(iCol.w + 0.0005);
+    vec3 w = vec3(dot(iR0,p), dot(iR1,p), dot(iR2,p));
+    if (mat == 8.0 || mat == 2.0) w = vec3(0.0, -10000.0, 0.0);
+    gl_Position = uViewProj * vec4(w, 1.0);
+}
+)GLSL";
+
+static const char* kShadowFS = R"GLSL(
+#version 330 core
+void main(){}
+)GLSL";
+
+static const char* kFullscreenVS = R"GLSL(
+#version 330 core
+out vec2 vUV;
+void main(){
+    vec2 p = vec2((gl_VertexID << 1) & 2, gl_VertexID & 2);
+    vUV = p;
+    gl_Position = vec4(p*2.0 - 1.0, 0.0, 1.0);
+}
+)GLSL";
+
+static const char* kSkyFS = R"GLSL(
+#version 330 core
+in vec2 vUV; out vec4 oColor;
+uniform mat4 uInvViewProj;
+uniform vec3 uSunDir, uSunColor, uSkyTop, uSkyHorizon, uMoonDir, uFogColor;
+uniform float uTime, uNight, uCloud, uLightning;
+float hash12(vec2 p){ vec3 p3 = fract(vec3(p.xyx)*0.1031); p3 += dot(p3, p3.yzx+33.33); return fract((p3.x+p3.y)*p3.z); }
+float hash13(vec3 p3){ p3 = fract(p3*0.1031); p3 += dot(p3, p3.zyx+31.32); return fract((p3.x+p3.y)*p3.z); }
+float noise(vec2 p){ vec2 i=floor(p), f=fract(p); f=f*f*(3.0-2.0*f);
+    float a=hash12(i), b=hash12(i+vec2(1,0)), c=hash12(i+vec2(0,1)), d=hash12(i+vec2(1,1));
+    return mix(mix(a,b,f.x), mix(c,d,f.x), f.y); }
+float fbm(vec2 p){ float s=0.0, a=0.5; for(int i=0;i<5;i++){ s += a*noise(p); p *= 2.03; a *= 0.5; } return s; }
+void main(){
+    vec2 ndc = vUV*2.0 - 1.0;
+    vec4 a = uInvViewProj * vec4(ndc, -1.0, 1.0);
+    vec4 b = uInvViewProj * vec4(ndc, 1.0, 1.0);
+    vec3 d = normalize(b.xyz/b.w - a.xyz/a.w);
+    float t = clamp(d.y*1.4, 0.0, 1.0);
+    vec3 c = mix(uSkyHorizon, uSkyTop, pow(t, 0.6));
+    if (d.y < 0.0) c = uFogColor;
+    float sd = max(dot(d, uSunDir), 0.0);
+    c += uSunColor * (pow(sd, 8.0)*0.25 + pow(sd, 60.0)*0.4);
+    c += uSunColor * smoothstep(0.9993, 0.9997, sd) * 12.0;
+    float md = max(dot(d, uMoonDir), 0.0);
+    c += vec3(0.8,0.85,1.0) * smoothstep(0.9990, 0.9994, md) * 2.0 * uNight;
+    if (d.y > 0.0) {
+        vec3 sp = floor(d*420.0);
+        float st = step(0.9965, hash13(sp));
+        c += vec3(st) * uNight * (1.0 - uCloud) * (0.6 + 0.4*sin(uTime*3.0 + sp.x));
+        vec2 uv = d.xz / (d.y + 0.08) * 0.9 + vec2(uTime*0.004, uTime*0.002);
+        float n = fbm(uv*1.4);
+        float cov = mix(0.62, 0.30, uCloud);
+        float dens = smoothstep(cov, cov + 0.25, n) * smoothstep(0.0, 0.15, d.y);
+        vec3 cloudLit = mix(vec3(0.9,0.92,0.95), uSunColor*0.9 + uSkyHorizon*0.4, 0.5);
+        cloudLit = mix(cloudLit, uSkyHorizon*0.55, uNight*0.85);
+        cloudLit = mix(cloudLit, vec3(0.32,0.34,0.38)*(1.0-uNight*0.7), uCloud*0.75);
+        cloudLit += uSunColor * pow(sd, 6.0) * 0.6 * (1.0 - uCloud);
+        c = mix(c, cloudLit, dens*0.92);
+    }
+    c += vec3(0.7,0.75,1.0) * uLightning * 1.5;
+    oColor = vec4(c, 1.0);
+}
+)GLSL";
+
+static const char* kBrightFS = R"GLSL(
+#version 330 core
+in vec2 vUV; out vec4 oColor;
+uniform sampler2D uTex;
+void main(){
+    vec3 c = texture(uTex, vUV).rgb;
+    float l = max(max(c.r, c.g), c.b);
+    oColor = vec4(c * max(l - 0.9, 0.0) / max(l, 1e-4), 1.0);
+}
+)GLSL";
+
+static const char* kBlurFS = R"GLSL(
+#version 330 core
+in vec2 vUV; out vec4 oColor;
+uniform sampler2D uTex;
+uniform vec2 uDir;
+void main(){
+    vec2 ts = uDir / vec2(textureSize(uTex, 0));
+    vec3 c = texture(uTex, vUV).rgb * 0.227;
+    c += (texture(uTex, vUV + ts*1.384).rgb + texture(uTex, vUV - ts*1.384).rgb) * 0.316;
+    c += (texture(uTex, vUV + ts*3.230).rgb + texture(uTex, vUV - ts*3.230).rgb) * 0.070;
+    oColor = vec4(c, 1.0);
+}
+)GLSL";
+
+static const char* kCompositeFS = R"GLSL(
+#version 330 core
+in vec2 vUV; out vec4 oColor;
+uniform sampler2D uScene;
+uniform sampler2D uBloom;
+uniform float uBloomStr, uExposure, uSat, uTime;
+vec3 aces(vec3 x){ return clamp((x*(2.51*x+0.03))/(x*(2.43*x+0.59)+0.14), 0.0, 1.0); }
+void main(){
+    vec3 c = texture(uScene, vUV).rgb;
+    c += texture(uBloom, vUV).rgb * uBloomStr;
+    c *= uExposure;
+    c = aces(c);
+    float l = dot(c, vec3(0.2126, 0.7152, 0.0722));
+    c = mix(vec3(l), c, uSat);
+    c = pow(c, vec3(1.0/2.2));
+    vec2 q = vUV - 0.5;
+    c *= 1.0 - dot(q, q)*0.45;
+    float n = fract(sin(dot(vUV*1000.0 + uTime, vec2(12.9898,78.233)))*43758.5453);
+    c += (n - 0.5) / 255.0;
+    oColor = vec4(c, 1.0);
+}
+)GLSL";
+
+static const char* k2DVS = R"GLSL(
+#version 330 core
+layout(location=0) in vec2 aPos;
+layout(location=1) in vec2 aUV;
+layout(location=2) in vec4 aCol;
+uniform vec2 uScreen;
+out vec2 vUV; out vec4 vCol;
+void main(){
+    vUV = aUV; vCol = aCol;
+    gl_Position = vec4(aPos.x/uScreen.x*2.0 - 1.0, 1.0 - aPos.y/uScreen.y*2.0, 0.0, 1.0);
+}
+)GLSL";
+
+static const char* k2DFS = R"GLSL(
+#version 330 core
+in vec2 vUV; in vec4 vCol; out vec4 oColor;
+uniform sampler2D uFont;
+void main(){
+    float a = texture(uFont, vUV).r;
+    oColor = vec4(vCol.rgb, vCol.a * a);
+}
+)GLSL";
+
+}  // namespace shaders
+}  // namespace tw

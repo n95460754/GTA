@@ -1,0 +1,448 @@
+// Modern renderer: OpenGL 3.3 core. Instanced boxes, cascaded-style single shadow map that
+// follows the camera, HDR target with bloom, ACES tonemapping, dynamic resolution.
+#include "GLFuncs.h"
+#include "Renderer.h"
+#include "ShadersGL33.h"
+#include "Font5x7.h"
+#include "../../Platform/Platform.h"
+#include <cstdio>
+#include <cstring>
+#include <string>
+#include <algorithm>
+
+namespace tw {
+
+static GLuint compileShader(GLenum type, const char* src) {
+    GLuint s = glCreateShader(type);
+    glShaderSource(s, 1, &src, nullptr);
+    glCompileShader(s);
+    GLint ok = 0;
+    glGetShaderiv(s, GL_COMPILE_STATUS, &ok);
+    if (!ok) {
+        char log[4096];
+        glGetShaderInfoLog(s, sizeof(log), nullptr, log);
+        std::fprintf(stderr, "Shader compile error:\n%s\n", log);
+    }
+    return s;
+}
+
+static GLuint linkProgram(const char* vs, const char* fs) {
+    GLuint v = compileShader(GL_VERTEX_SHADER, vs), f = compileShader(GL_FRAGMENT_SHADER, fs);
+    GLuint p = glCreateProgram();
+    glAttachShader(p, v); glAttachShader(p, f);
+    glLinkProgram(p);
+    GLint ok = 0;
+    glGetProgramiv(p, GL_LINK_STATUS, &ok);
+    if (!ok) {
+        char log[4096];
+        glGetProgramInfoLog(p, sizeof(log), nullptr, log);
+        std::fprintf(stderr, "Program link error:\n%s\n", log);
+        return 0;
+    }
+    glDeleteShader(v); glDeleteShader(f);
+    return p;
+}
+
+struct RenderTarget {
+    GLuint fbo = 0, color = 0, depth = 0;
+    int w = 0, h = 0;
+};
+
+class RendererGL33 final : public Renderer {
+public:
+    bool init(Platform* platform) override {
+        if (!loadGLFunctions(platform)) return false;
+        progBox_ = linkProgram(shaders::kBoxVS, shaders::kBoxFS);
+        progShadow_ = linkProgram(shaders::kShadowVS, shaders::kShadowFS);
+        progSky_ = linkProgram(shaders::kFullscreenVS, shaders::kSkyFS);
+        progBright_ = linkProgram(shaders::kFullscreenVS, shaders::kBrightFS);
+        progBlur_ = linkProgram(shaders::kFullscreenVS, shaders::kBlurFS);
+        progComposite_ = linkProgram(shaders::kFullscreenVS, shaders::kCompositeFS);
+        prog2D_ = linkProgram(shaders::k2DVS, shaders::k2DFS);
+        if (!progBox_ || !progShadow_ || !progSky_ || !progBright_ || !progBlur_ || !progComposite_ || !prog2D_) return false;
+
+        // Unit cube: 36 vertices, position + normal.
+        static const float faces[6][3] = {{1, 0, 0}, {-1, 0, 0}, {0, 1, 0}, {0, -1, 0}, {0, 0, 1}, {0, 0, -1}};
+        std::vector<float> cube;
+        for (auto& n : faces) {
+            Vec3 N(n[0], n[1], n[2]);
+            Vec3 u = std::fabs(N.y) > 0.5f ? Vec3(1, 0, 0) : Vec3(0, 1, 0);
+            Vec3 v = cross(N, u);
+            Vec3 c = N * 0.5f;
+            Vec3 p[4] = {c - u * 0.5f - v * 0.5f, c + u * 0.5f - v * 0.5f, c + u * 0.5f + v * 0.5f, c - u * 0.5f + v * 0.5f};
+            // Ensure CCW winding when seen from outside.
+            if (dot(cross(p[1] - p[0], p[2] - p[0]), N) < 0) std::swap(p[1], p[3]);
+            int idx[6] = {0, 1, 2, 0, 2, 3};
+            for (int i : idx) { cube.insert(cube.end(), {p[i].x, p[i].y, p[i].z, N.x, N.y, N.z}); }
+        }
+        glGenVertexArrays(1, &vao_);
+        glBindVertexArray(vao_);
+        glGenBuffers(1, &cubeVbo_);
+        glBindBuffer(GL_ARRAY_BUFFER, cubeVbo_);
+        glBufferData(GL_ARRAY_BUFFER, cube.size() * sizeof(float), cube.data(), GL_STATIC_DRAW);
+        glEnableVertexAttribArray(0);
+        glVertexAttribPointer(0, 3, GL_FLOAT, GL_FALSE, 24, (void*)0);
+        glEnableVertexAttribArray(1);
+        glVertexAttribPointer(1, 3, GL_FLOAT, GL_FALSE, 24, (void*)12);
+        for (int i = 2; i <= 5; i++) { glEnableVertexAttribArray(i); glVertexAttribDivisor(i, 1); }
+        glGenBuffers(1, &staticVbo_);
+        glGenBuffers(1, &dynVbo_);
+        glBindVertexArray(0);
+
+        glGenVertexArrays(1, &emptyVao_);
+
+        glGenVertexArrays(1, &vao2D_);
+        glBindVertexArray(vao2D_);
+        glGenBuffers(1, &vbo2D_);
+        glBindBuffer(GL_ARRAY_BUFFER, vbo2D_);
+        glEnableVertexAttribArray(0); glVertexAttribPointer(0, 2, GL_FLOAT, GL_FALSE, sizeof(Vert2D), (void*)0);
+        glEnableVertexAttribArray(1); glVertexAttribPointer(1, 2, GL_FLOAT, GL_FALSE, sizeof(Vert2D), (void*)8);
+        glEnableVertexAttribArray(2); glVertexAttribPointer(2, 4, GL_FLOAT, GL_FALSE, sizeof(Vert2D), (void*)16);
+        glBindVertexArray(0);
+
+        std::vector<uint8_t> atlas;
+        buildFontAtlas(atlas);
+        glGenTextures(1, &fontTex_);
+        glBindTexture(GL_TEXTURE_2D, fontTex_);
+        glPixelStorei(GL_UNPACK_ALIGNMENT, 1);
+        glTexImage2D(GL_TEXTURE_2D, 0, GL_R8, kFontAtlasW, kFontAtlasH, 0, GL_RED, GL_UNSIGNED_BYTE, atlas.data());
+        glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_NEAREST);
+        glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_NEAREST);
+        glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_S, GL_CLAMP_TO_EDGE);
+        glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_T, GL_CLAMP_TO_EDGE);
+
+        cacheUniforms();
+        std::printf("[render] OpenGL 3.3 renderer: %s / %s\n", (const char*)glGetString(GL_RENDERER), (const char*)glGetString(GL_VERSION));
+        return true;
+    }
+
+    void shutdown() override {
+        destroyTarget(hdr_); destroyTarget(bloomA_); destroyTarget(bloomB_);
+        if (shadowFbo_) glDeleteFramebuffers(1, &shadowFbo_);
+        if (shadowTex_) glDeleteTextures(1, &shadowTex_);
+        GLuint bufs[] = {cubeVbo_, staticVbo_, dynVbo_, vbo2D_};
+        glDeleteBuffers(4, bufs);
+        GLuint vaos[] = {vao_, emptyVao_, vao2D_};
+        glDeleteVertexArrays(3, vaos);
+        glDeleteTextures(1, &fontTex_);
+        for (GLuint p : {progBox_, progShadow_, progSky_, progBright_, progBlur_, progComposite_, prog2D_}) glDeleteProgram(p);
+    }
+
+    const char* name() const override { return "OpenGL 3.3 Core (HDR, shadows, bloom)"; }
+
+    void uploadStatic(const std::vector<BoxInstance>& inst, const std::vector<StaticChunk>& chunks) override {
+        chunks_ = chunks;
+        glBindBuffer(GL_ARRAY_BUFFER, staticVbo_);
+        glBufferData(GL_ARRAY_BUFFER, inst.size() * sizeof(BoxInstance), inst.data(), GL_STATIC_DRAW);
+        staticCount_ = (int)inst.size();
+    }
+
+    void renderScene(int width, int height, const FrameParams& fp, const std::vector<BoxInstance>& dynamic) override {
+        stats = RenderStats();
+        int sw = std::max(64, (int)(width * fp.renderScale)), sh = std::max(64, (int)(height * fp.renderScale));
+        ensureTarget(hdr_, sw, sh, true);
+        int bw = std::max(16, sw / 2), bh = std::max(16, sh / 2);
+        if (fp.bloom) { ensureTarget(bloomA_, bw, bh, false); ensureTarget(bloomB_, bw, bh, false); }
+
+        // Upload dynamic instances (orphan + refill).
+        glBindBuffer(GL_ARRAY_BUFFER, dynVbo_);
+        glBufferData(GL_ARRAY_BUFFER, std::max<size_t>(1, dynamic.size()) * sizeof(BoxInstance), nullptr, GL_STREAM_DRAW);
+        if (!dynamic.empty()) glBufferSubData(GL_ARRAY_BUFFER, 0, dynamic.size() * sizeof(BoxInstance), dynamic.data());
+
+        Mat4 viewProj = fp.proj * fp.view;
+        Frustum fr; fr.fromMatrix(viewProj);
+
+        // ---- Shadow pass ----
+        bool shadows = fp.shadows && fp.sunDir.y > 0.06f;
+        Mat4 shadowVP;
+        if (shadows) {
+            ensureShadow(fp.shadowRes);
+            float radius = 170.f;
+            Vec3 fwd = normalize(Vec3(-fp.view.at(2, 0), 0, -fp.view.at(2, 2)));
+            Vec3 center = fp.camPos + fwd * (radius * 0.55f);
+            center.y = 0;
+            float texel = radius * 2.f / (float)shadowRes_;
+            Vec3 up = std::fabs(fp.sunDir.y) > 0.98f ? Vec3(0, 0, 1) : Vec3(0, 1, 0);
+            Mat4 lv = Mat4::lookAt(center + fp.sunDir * 600.f, center, up);
+            // Snap to texel grid in light space to avoid shimmering.
+            Vec4 o = lv * Vec4(0, 0, 0, 1);
+            float sx = std::fmod(o.x, texel), sy = std::fmod(o.y, texel);
+            Mat4 snap; snap.at(0, 3) = -sx; snap.at(1, 3) = -sy;
+            Mat4 lp = Mat4::ortho(-radius, radius, -radius, radius, 1.f, 1400.f);
+            shadowVP = lp * snap * lv;
+            Frustum sfr; sfr.fromMatrix(shadowVP);
+            glBindFramebuffer(GL_FRAMEBUFFER, shadowFbo_);
+            glViewport(0, 0, shadowRes_, shadowRes_);
+            glClear(GL_DEPTH_BUFFER_BIT);
+            glEnable(GL_DEPTH_TEST);
+            glEnable(GL_CULL_FACE);
+            glCullFace(GL_BACK);
+            glEnable(GL_POLYGON_OFFSET_FILL);
+            glPolygonOffset(2.0f, 4.0f);
+            glUseProgram(progShadow_);
+            glUniformMatrix4fv(uShadowVPS_, 1, GL_FALSE, shadowVP.m);
+            glBindVertexArray(vao_);
+            for (const StaticChunk& c : chunks_) {
+                if (!sfr.aabbVisible(c.bmin, c.bmax)) continue;
+                float d = distToChunk(fp.camPos, c);
+                if (d > radius * 2.2f) continue;
+                drawRange(staticVbo_, c.first, c.majorCount + (d < 260.f ? (c.totalCount - c.majorCount) : 0));
+            }
+            drawRange(dynVbo_, 0, (int)dynamic.size());
+            glDisable(GL_POLYGON_OFFSET_FILL);
+        }
+
+        // ---- Main pass into HDR target ----
+        glBindFramebuffer(GL_FRAMEBUFFER, hdr_.fbo);
+        glViewport(0, 0, sw, sh);
+        glDisable(GL_DEPTH_TEST);
+        glDisable(GL_CULL_FACE);
+        glDepthMask(GL_FALSE);
+        glUseProgram(progSky_);
+        Mat4 inv = viewProj.inverse();
+        glUniformMatrix4fv(uSky_.invVP, 1, GL_FALSE, inv.m);
+        glUniform3f(uSky_.sunDir, fp.sunDir.x, fp.sunDir.y, fp.sunDir.z);
+        glUniform3f(uSky_.sunColor, fp.sunColor.x, fp.sunColor.y, fp.sunColor.z);
+        glUniform3f(uSky_.skyTop, fp.skyTop.x, fp.skyTop.y, fp.skyTop.z);
+        glUniform3f(uSky_.skyHorizon, fp.skyHorizon.x, fp.skyHorizon.y, fp.skyHorizon.z);
+        glUniform3f(uSky_.moonDir, fp.moonDir.x, fp.moonDir.y, fp.moonDir.z);
+        glUniform3f(uSky_.fog, fp.fogColor.x, fp.fogColor.y, fp.fogColor.z);
+        glUniform1f(uSky_.time, fp.time);
+        glUniform1f(uSky_.night, fp.night);
+        glUniform1f(uSky_.cloud, fp.cloudCover);
+        glUniform1f(uSky_.lightning, fp.lightning);
+        glBindVertexArray(emptyVao_);
+        glDrawArrays(GL_TRIANGLES, 0, 3);
+        stats.drawCalls++;
+
+        glDepthMask(GL_TRUE);
+        glClear(GL_DEPTH_BUFFER_BIT);
+        glEnable(GL_DEPTH_TEST);
+        glDepthFunc(GL_LESS);
+        glEnable(GL_CULL_FACE);
+        glCullFace(GL_BACK);
+        glUseProgram(progBox_);
+        setBoxUniforms(fp, viewProj, shadows, shadowVP);
+        glBindVertexArray(vao_);
+        for (const StaticChunk& c : chunks_) {
+            float d = distToChunk(fp.camPos, c);
+            if (d > fp.drawDistance) continue;
+            if (!fr.aabbVisible(c.bmin, c.bmax)) continue;
+            int count = d > fp.lodDistance ? c.majorCount : c.totalCount;
+            drawRange(staticVbo_, c.first, count);
+            stats.chunksDrawn++;
+        }
+        drawRange(dynVbo_, 0, (int)dynamic.size());
+
+        // ---- Post ----
+        glDisable(GL_DEPTH_TEST);
+        glDisable(GL_CULL_FACE);
+        glBindVertexArray(emptyVao_);
+        if (fp.bloom) {
+            glBindFramebuffer(GL_FRAMEBUFFER, bloomA_.fbo);
+            glViewport(0, 0, bw, bh);
+            glUseProgram(progBright_);
+            glActiveTexture(GL_TEXTURE0);
+            glBindTexture(GL_TEXTURE_2D, hdr_.color);
+            glUniform1i(glGetUniformLocation(progBright_, "uTex"), 0);
+            glDrawArrays(GL_TRIANGLES, 0, 3);
+            glUseProgram(progBlur_);
+            glUniform1i(glGetUniformLocation(progBlur_, "uTex"), 0);
+            GLint dirLoc = glGetUniformLocation(progBlur_, "uDir");
+            for (int i = 0; i < 3; i++) {
+                float spread = 1.f + i;
+                glBindFramebuffer(GL_FRAMEBUFFER, bloomB_.fbo);
+                glBindTexture(GL_TEXTURE_2D, bloomA_.color);
+                glUniform2f(dirLoc, spread, 0);
+                glDrawArrays(GL_TRIANGLES, 0, 3);
+                glBindFramebuffer(GL_FRAMEBUFFER, bloomA_.fbo);
+                glBindTexture(GL_TEXTURE_2D, bloomB_.color);
+                glUniform2f(dirLoc, 0, spread);
+                glDrawArrays(GL_TRIANGLES, 0, 3);
+            }
+            stats.drawCalls += 7;
+        }
+        glBindFramebuffer(GL_FRAMEBUFFER, 0);
+        glViewport(0, 0, width, height);
+        glUseProgram(progComposite_);
+        glActiveTexture(GL_TEXTURE0);
+        glBindTexture(GL_TEXTURE_2D, hdr_.color);
+        glActiveTexture(GL_TEXTURE1);
+        glBindTexture(GL_TEXTURE_2D, fp.bloom ? bloomA_.color : hdr_.color);
+        glUniform1i(glGetUniformLocation(progComposite_, "uScene"), 0);
+        glUniform1i(glGetUniformLocation(progComposite_, "uBloom"), 1);
+        glUniform1f(glGetUniformLocation(progComposite_, "uBloomStr"), fp.bloom ? 0.55f : 0.f);
+        glUniform1f(glGetUniformLocation(progComposite_, "uExposure"), fp.exposure);
+        glUniform1f(glGetUniformLocation(progComposite_, "uSat"), fp.saturation);
+        glUniform1f(glGetUniformLocation(progComposite_, "uTime"), fp.time);
+        glDrawArrays(GL_TRIANGLES, 0, 3);
+        glActiveTexture(GL_TEXTURE0);
+        stats.drawCalls++;
+    }
+
+    void render2D(int width, int height, const std::vector<Vert2D>& tris) override {
+        if (tris.empty()) return;
+        glBindFramebuffer(GL_FRAMEBUFFER, 0);
+        glViewport(0, 0, width, height);
+        glDisable(GL_DEPTH_TEST);
+        glDisable(GL_CULL_FACE);
+        glEnable(GL_BLEND);
+        glBlendFunc(GL_SRC_ALPHA, GL_ONE_MINUS_SRC_ALPHA);
+        glUseProgram(prog2D_);
+        glUniform2f(glGetUniformLocation(prog2D_, "uScreen"), (float)width, (float)height);
+        glUniform1i(glGetUniformLocation(prog2D_, "uFont"), 0);
+        glActiveTexture(GL_TEXTURE0);
+        glBindTexture(GL_TEXTURE_2D, fontTex_);
+        glBindVertexArray(vao2D_);
+        glBindBuffer(GL_ARRAY_BUFFER, vbo2D_);
+        glBufferData(GL_ARRAY_BUFFER, tris.size() * sizeof(Vert2D), tris.data(), GL_STREAM_DRAW);
+        glDrawArrays(GL_TRIANGLES, 0, (GLsizei)tris.size());
+        glDisable(GL_BLEND);
+        stats.drawCalls++;
+    }
+
+    bool readPixels(int width, int height, std::vector<uint8_t>& rgb) override {
+        rgb.resize((size_t)width * height * 3);
+        glBindFramebuffer(GL_FRAMEBUFFER, 0);
+        glPixelStorei(GL_PACK_ALIGNMENT, 1);
+        glReadBuffer(GL_BACK);
+        glReadPixels(0, 0, width, height, GL_RGB, GL_UNSIGNED_BYTE, rgb.data());
+        return glGetError() == GL_NO_ERROR;
+    }
+
+private:
+    struct SkyU { GLint invVP, sunDir, sunColor, skyTop, skyHorizon, moonDir, fog, time, night, cloud, lightning; } uSky_{};
+    struct BoxU {
+        GLint viewProj, time, wind, camPos, sunDir, sunColor, ambSky, ambGround, skyTop, skyHorizon, fogColor, fogDensity,
+            night, wet, shadowMap, shadowVP, shadowOn, numLights, lightPos, lightCol, spotOn, spotPos, spotDir, spotCol, spotCos;
+    } uBox_{};
+    GLint uShadowVPS_ = -1;
+
+    void cacheUniforms() {
+        auto L = [](GLuint p, const char* n) { return glGetUniformLocation(p, n); };
+        uSky_ = {L(progSky_, "uInvViewProj"), L(progSky_, "uSunDir"), L(progSky_, "uSunColor"), L(progSky_, "uSkyTop"),
+                 L(progSky_, "uSkyHorizon"), L(progSky_, "uMoonDir"), L(progSky_, "uFogColor"), L(progSky_, "uTime"),
+                 L(progSky_, "uNight"), L(progSky_, "uCloud"), L(progSky_, "uLightning")};
+        GLuint b = progBox_;
+        uBox_ = {L(b, "uViewProj"), L(b, "uTime"), L(b, "uWind"), L(b, "uCamPos"), L(b, "uSunDir"), L(b, "uSunColor"),
+                 L(b, "uAmbSky"), L(b, "uAmbGround"), L(b, "uSkyTop"), L(b, "uSkyHorizon"), L(b, "uFogColor"),
+                 L(b, "uFogDensity"), L(b, "uNight"), L(b, "uWet"), L(b, "uShadowMap"), L(b, "uShadowVP"),
+                 L(b, "uShadowOn"), L(b, "uNumLights"), L(b, "uLightPos"), L(b, "uLightCol"), L(b, "uSpotOn"),
+                 L(b, "uSpotPos"), L(b, "uSpotDir"), L(b, "uSpotCol"), L(b, "uSpotCos")};
+        uShadowVPS_ = L(progShadow_, "uViewProj");
+    }
+
+    void setBoxUniforms(const FrameParams& fp, const Mat4& vp, bool shadows, const Mat4& svp) {
+        auto v3 = [](GLint l, const Vec3& v) { glUniform3f(l, v.x, v.y, v.z); };
+        glUniformMatrix4fv(uBox_.viewProj, 1, GL_FALSE, vp.m);
+        glUniform1f(uBox_.time, fp.time);
+        glUniform1f(uBox_.wind, fp.wind);
+        v3(uBox_.camPos, fp.camPos); v3(uBox_.sunDir, fp.sunDir); v3(uBox_.sunColor, fp.sunColor);
+        v3(uBox_.ambSky, fp.ambSky); v3(uBox_.ambGround, fp.ambGround); v3(uBox_.skyTop, fp.skyTop);
+        v3(uBox_.skyHorizon, fp.skyHorizon); v3(uBox_.fogColor, fp.fogColor);
+        glUniform1f(uBox_.fogDensity, fp.fogDensity);
+        glUniform1f(uBox_.night, fp.night);
+        glUniform1f(uBox_.wet, fp.wet);
+        glUniform1i(uBox_.shadowOn, shadows ? 1 : 0);
+        glUniformMatrix4fv(uBox_.shadowVP, 1, GL_FALSE, svp.m);
+        glActiveTexture(GL_TEXTURE1);
+        glBindTexture(GL_TEXTURE_2D, shadows ? shadowTex_ : 0);
+        glUniform1i(uBox_.shadowMap, 1);
+        glActiveTexture(GL_TEXTURE0);
+        int n = std::min<int>(32, (int)fp.lights.size());
+        float lp[32 * 4], lc[32 * 4];
+        for (int i = 0; i < n; i++) {
+            const PointLight& l = fp.lights[i];
+            lp[i * 4] = l.pos.x; lp[i * 4 + 1] = l.pos.y; lp[i * 4 + 2] = l.pos.z; lp[i * 4 + 3] = l.radius;
+            lc[i * 4] = l.color.x; lc[i * 4 + 1] = l.color.y; lc[i * 4 + 2] = l.color.z; lc[i * 4 + 3] = 0;
+        }
+        glUniform1i(uBox_.numLights, n);
+        if (n) { glUniform4fv(uBox_.lightPos, n, lp); glUniform4fv(uBox_.lightCol, n, lc); }
+        glUniform1i(uBox_.spotOn, fp.spotOn ? 1 : 0);
+        v3(uBox_.spotPos, fp.spotPos); v3(uBox_.spotDir, fp.spotDir); v3(uBox_.spotCol, fp.spotColor);
+        glUniform1f(uBox_.spotCos, fp.spotCos);
+    }
+
+    static float distToChunk(const Vec3& p, const StaticChunk& c) {
+        float dx = std::max({c.bmin.x - p.x, 0.f, p.x - c.bmax.x});
+        float dz = std::max({c.bmin.z - p.z, 0.f, p.z - c.bmax.z});
+        return std::sqrt(dx * dx + dz * dz);
+    }
+
+    void drawRange(GLuint vbo, int first, int count) {
+        if (count <= 0) return;
+        glBindBuffer(GL_ARRAY_BUFFER, vbo);
+        size_t base = (size_t)first * sizeof(BoxInstance);
+        for (int i = 0; i < 4; i++)
+            glVertexAttribPointer(2 + i, 4, GL_FLOAT, GL_FALSE, sizeof(BoxInstance), (void*)(base + i * 16));
+        glDrawArraysInstanced(GL_TRIANGLES, 0, 36, count);
+        stats.drawCalls++;
+        stats.instances += count;
+    }
+
+    void ensureShadow(int res) {
+        if (shadowFbo_ && res == shadowRes_) return;
+        if (shadowFbo_) { glDeleteFramebuffers(1, &shadowFbo_); glDeleteTextures(1, &shadowTex_); }
+        shadowRes_ = res;
+        glGenTextures(1, &shadowTex_);
+        glBindTexture(GL_TEXTURE_2D, shadowTex_);
+        glTexImage2D(GL_TEXTURE_2D, 0, GL_DEPTH_COMPONENT24, res, res, 0, GL_DEPTH_COMPONENT, GL_FLOAT, nullptr);
+        glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_LINEAR);
+        glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_LINEAR);
+        glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_S, GL_CLAMP_TO_EDGE);
+        glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_T, GL_CLAMP_TO_EDGE);
+        glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_COMPARE_MODE, GL_COMPARE_REF_TO_TEXTURE);
+        glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_COMPARE_FUNC, GL_LEQUAL);
+        glGenFramebuffers(1, &shadowFbo_);
+        glBindFramebuffer(GL_FRAMEBUFFER, shadowFbo_);
+        glFramebufferTexture2D(GL_FRAMEBUFFER, GL_DEPTH_ATTACHMENT, GL_TEXTURE_2D, shadowTex_, 0);
+        GLenum none = GL_NONE;
+        glDrawBuffers(1, &none);
+        glReadBuffer(GL_NONE);
+        if (glCheckFramebufferStatus(GL_FRAMEBUFFER) != GL_FRAMEBUFFER_COMPLETE) std::fprintf(stderr, "Shadow FBO incomplete\n");
+        glBindFramebuffer(GL_FRAMEBUFFER, 0);
+    }
+
+    void ensureTarget(RenderTarget& t, int w, int h, bool depth) {
+        if (t.fbo && t.w == w && t.h == h) return;
+        destroyTarget(t);
+        t.w = w; t.h = h;
+        glGenTextures(1, &t.color);
+        glBindTexture(GL_TEXTURE_2D, t.color);
+        glTexImage2D(GL_TEXTURE_2D, 0, GL_RGBA16F, w, h, 0, GL_RGBA, GL_FLOAT, nullptr);
+        glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_LINEAR);
+        glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_LINEAR);
+        glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_S, GL_CLAMP_TO_EDGE);
+        glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_T, GL_CLAMP_TO_EDGE);
+        glGenFramebuffers(1, &t.fbo);
+        glBindFramebuffer(GL_FRAMEBUFFER, t.fbo);
+        glFramebufferTexture2D(GL_FRAMEBUFFER, GL_COLOR_ATTACHMENT0, GL_TEXTURE_2D, t.color, 0);
+        if (depth) {
+            glGenTextures(1, &t.depth);
+            glBindTexture(GL_TEXTURE_2D, t.depth);
+            glTexImage2D(GL_TEXTURE_2D, 0, GL_DEPTH_COMPONENT24, w, h, 0, GL_DEPTH_COMPONENT, GL_FLOAT, nullptr);
+            glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_NEAREST);
+            glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_NEAREST);
+            glFramebufferTexture2D(GL_FRAMEBUFFER, GL_DEPTH_ATTACHMENT, GL_TEXTURE_2D, t.depth, 0);
+        }
+        if (glCheckFramebufferStatus(GL_FRAMEBUFFER) != GL_FRAMEBUFFER_COMPLETE) std::fprintf(stderr, "Render target incomplete\n");
+        glBindFramebuffer(GL_FRAMEBUFFER, 0);
+    }
+    void destroyTarget(RenderTarget& t) {
+        if (t.fbo) glDeleteFramebuffers(1, &t.fbo);
+        if (t.color) glDeleteTextures(1, &t.color);
+        if (t.depth) glDeleteTextures(1, &t.depth);
+        t = RenderTarget();
+    }
+
+    GLuint progBox_ = 0, progShadow_ = 0, progSky_ = 0, progBright_ = 0, progBlur_ = 0, progComposite_ = 0, prog2D_ = 0;
+    GLuint vao_ = 0, cubeVbo_ = 0, staticVbo_ = 0, dynVbo_ = 0, emptyVao_ = 0, vao2D_ = 0, vbo2D_ = 0, fontTex_ = 0;
+    GLuint shadowFbo_ = 0, shadowTex_ = 0;
+    int shadowRes_ = 0, staticCount_ = 0;
+    RenderTarget hdr_, bloomA_, bloomB_;
+    std::vector<StaticChunk> chunks_;
+};
+
+Renderer* createRendererGL33() { return new RendererGL33(); }
+
+}  // namespace tw

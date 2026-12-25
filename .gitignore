@@ -1,0 +1,15 @@
+# Build outputs (build scripts and toolchain files under Build/ are tracked)
+/Build/linux/
+/Build/linux-*/
+/Build/windows*/
+/Build/out*/
+/Build/deps/
+/build/
+*.o
+*.obj
+*.exe
+*.sav
+test_settings.ini
+selftest_save.sav
+.vscode/
+.idea/
