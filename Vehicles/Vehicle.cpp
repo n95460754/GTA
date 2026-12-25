@@ -359,9 +359,28 @@ void buildVehicleVisual(const Vehicle& v, std::vector<BoxInstance>& out, bool in
     if (v.destroyed) c2 = body;
     float midLen = L * 0.4f;
     float frontLen = L * 0.3f - frontDent, rearLen = L * 0.3f - rearDent;
-    b.box(Vec3(0, clearance + lowH * 0.5f, 0), Vec3(W, lowH, midLen), P(c2));
-    b.box(Vec3(0, clearance + lowH * 0.5f - frontDent * 0.2f, midLen * 0.5f + frontLen * 0.5f), Vec3(W, lowH * (1.f - frontDent * 0.3f), frontLen), P(body));
-    b.box(Vec3(0, clearance + lowH * 0.5f, -midLen * 0.5f - rearLen * 0.5f), Vec3(W, lowH, rearLen), P(body));
+    // Lower body: full-width sill + slightly narrower shoulder = bevelled profile.
+    float sillH = lowH * 0.58f, shH = lowH - sillH;
+    auto bodySeg = [&](float z, float len, const Vec3& col, float drop) {
+        b.box(Vec3(0, clearance + sillH * 0.5f, z), Vec3(W, sillH, len), P(col));
+        b.box(Vec3(0, clearance + sillH + shH * 0.5f - drop * 0.5f, z), Vec3(W * 0.94f, shH - drop, len * 0.98f), P(col));
+    };
+    bodySeg(0, midLen, c2, 0);
+    bodySeg(midLen * 0.5f + frontLen * 0.5f, frontLen, body, frontDent * 0.2f + (boxy ? 0.f : 0.05f));
+    bodySeg(-midLen * 0.5f - rearLen * 0.5f, rearLen, body, 0.02f);
+    Vec3 trim = boxy ? Vec3(0.15f, 0.15f, 0.16f) : body * 0.5f + Vec3(0.03f, 0.03f, 0.03f);
+    float fz0 = L * 0.5f - frontDent, rz0 = -L * 0.5f + rearDent;
+    b.box(Vec3(0, clearance + 0.13f, fz0 + 0.04f), Vec3(W * 1.01f, 0.26f, 0.2f), P(trim, MAT_STD));
+    b.box(Vec3(0, clearance + 0.13f, rz0 - 0.04f), Vec3(W * 1.01f, 0.26f, 0.2f), P(trim, MAT_STD));
+    b.box(Vec3(0, clearance + lowH * 0.5f, fz0 + 0.03f), Vec3(W * 0.42f, lowH * 0.3f, 0.04f), P(Vec3(0.03f, 0.03f, 0.035f), MAT_METAL));
+    b.box(Vec3(0, clearance + 0.3f, fz0 + 0.15f), Vec3(0.5f, 0.12f, 0.02f), P(Vec3(0.92f, 0.92f, 0.88f), MAT_STD));
+    b.box(Vec3(0, clearance + 0.36f, rz0 - 0.15f), Vec3(0.5f, 0.12f, 0.02f), P(Vec3(0.92f, 0.92f, 0.88f), MAT_STD));
+    b.box(Vec3(-W * 0.3f, clearance + 0.05f, rz0 - 0.05f), Vec3(0.08f, 0.08f, 0.2f), P(Vec3(0.5f, 0.5f, 0.52f), MAT_METAL));  // exhaust
+    for (int sd = -1; sd <= 1; sd += 2) {
+        b.box(Vec3(sd * (W * 0.5f + 0.005f), clearance + 0.07f, 0), Vec3(0.03f, 0.14f, L * 0.62f), P(dark, MAT_STD));
+        b.box(Vec3(sd * (W * 0.5f + 0.006f), clearance + lowH * 0.5f, cabOff + cabLen * 0.02f), Vec3(0.012f, lowH * 0.75f, 0.025f), P(body * 0.35f, MAT_STD));
+        if (!boxy) b.box(Vec3(sd * (W * 0.47f + 0.006f), clearance + sillH + 0.02f, 0), Vec3(0.012f, 0.03f, L * 0.75f), P(body * 0.6f, MAT_STD));
+    }
     if (boxy) {
         float bodyLen = v.cls == VehicleClass::Van ? L * 0.75f : L * 0.82f;
         float zoff = -(L - bodyLen) * 0.5f;
@@ -371,26 +390,51 @@ void buildVehicleVisual(const Vehicle& v, std::vector<BoxInstance>& out, bool in
         b.box(Vec3(0, clearance + lowH + (H - lowH - clearance) * 0.55f, zoff + bodyLen * 0.5f + 0.02f), Vec3(W * 0.9f, (H - lowH) * 0.4f, 0.06f), glass);
         b.box(Vec3(W * 0.5f + 0.01f, clearance + lowH + (H - lowH) * 0.55f, zoff), Vec3(0.04f, (H - lowH) * 0.3f, bodyLen * 0.85f), glass);
         b.box(Vec3(-W * 0.5f - 0.01f, clearance + lowH + (H - lowH) * 0.55f, zoff), Vec3(0.04f, (H - lowH) * 0.3f, bodyLen * 0.85f), glass);
-        if (v.cls == VehicleClass::Ambulance) {
-            b.box(Vec3(0, clearance + lowH + 0.3f, zoff), Vec3(W * 1.01f, 0.3f, bodyLen * 0.98f), P(Vec3(0.85f, 0.1f, 0.1f)));
-        }
+        b.box(Vec3(0, H + 0.02f, zoff), Vec3(W * 0.96f, 0.06f, bodyLen * 0.97f), P(bc * 0.85f));
+        if (v.cls == VehicleClass::Ambulance) b.box(Vec3(0, clearance + lowH + 0.3f, zoff), Vec3(W * 1.01f, 0.3f, bodyLen * 0.98f), P(Vec3(0.85f, 0.1f, 0.1f)));
+        for (int sd = -1; sd <= 1; sd += 2) b.box(Vec3(sd * (W * 0.5f + 0.12f), clearance + lowH + 0.5f, zoff + bodyLen * 0.5f - 0.2f), Vec3(0.1f, 0.3f, 0.08f), P(dark, MAT_STD));
     } else {
-        float cabH = H - lowH - clearance;
-        b.box(Vec3(0, clearance + lowH + cabH * 0.5f, cabOff), Vec3(W * 0.86f, cabH, cabLen), glass);
-        b.box(Vec3(0, clearance + lowH + cabH - 0.04f, cabOff), Vec3(W * 0.88f, 0.08f, cabLen * 0.8f), P(v.cls == VehicleClass::Police ? Vec3(0.92f, 0.92f, 0.92f) : body));
-        // pillars
-        for (int sd = -1; sd <= 1; sd += 2) b.box(Vec3(sd * W * 0.43f, clearance + lowH + cabH * 0.5f, cabOff), Vec3(0.06f, cabH, cabLen * 0.15f), P(body));
-        if (v.cls == VehicleClass::Pickup) b.box(Vec3(0, clearance + lowH + 0.25f, -L * 0.3f), Vec3(W * 0.95f, 0.5f, L * 0.36f), P(body * 0.8f));
+        float baseY = clearance + lowH, topY = H;
+        float cabF = cabOff + cabLen * 0.5f, cabB = cabOff - cabLen * 0.5f;
+        float roofF = cabOff + cabLen * (v.cls == VehicleClass::Sports ? 0.06f : 0.18f);
+        float roofB = cabOff - cabLen * (v.cls == VehicleClass::Sports ? 0.2f : 0.28f);
+        if (v.cls == VehicleClass::SUV || v.cls == VehicleClass::Pickup) { roofF = cabOff + cabLen * 0.3f; roofB = cabB + 0.1f; }
+        Vec3 roofCol = v.cls == VehicleClass::Police ? Vec3(0.92f, 0.92f, 0.92f) : body;
+        auto slab = [&](float x, float z1, float y1, float z2, float y2, float width, float thick, const Vec4& c) {
+            float dz = z2 - z1, dy = y2 - y1, len = std::sqrt(dz * dz + dy * dy);
+            b.box(Vec3(x, (y1 + y2) * 0.5f, (z1 + z2) * 0.5f), Vec3(width, thick, len), c, Mat3::rotX(std::atan2(-dy, dz)));
+        };
+        // Dark interior volume (seen through the glass), then glass, roof and pillars.
+        b.box(Vec3(0, (baseY + topY) * 0.5f - 0.05f, (roofF + roofB) * 0.5f), Vec3(W * 0.8f, topY - baseY - 0.1f, roofF - roofB), P(Vec3(0.04f, 0.04f, 0.045f), MAT_STD));
+        slab(0, cabF, baseY, roofF, topY - 0.05f, W * 0.8f, 0.05f, glass);
+        slab(0, roofB, topY - 0.05f, cabB, baseY, W * 0.8f, 0.05f, glass);
+        b.box(Vec3(0, topY - 0.04f, (roofF + roofB) * 0.5f), Vec3(W * 0.8f, 0.08f, roofF - roofB + 0.06f), P(roofCol));
+        for (int sd = -1; sd <= 1; sd += 2) {
+            float x = sd * W * 0.405f;
+            slab(x, cabF, baseY, roofF, topY - 0.04f, 0.07f, 0.09f, P(body));
+            slab(x, roofB, topY - 0.04f, cabB, baseY, 0.07f, 0.12f, P(body));
+            b.box(Vec3(x, (baseY + topY) * 0.5f, (roofF + roofB) * 0.5f), Vec3(0.04f, (topY - baseY) * 0.8f, (roofF - roofB) + (cabLen - (roofF - roofB)) * 0.35f), glass);
+            b.box(Vec3(x * 1.01f, (baseY + topY) * 0.5f, (roofF + roofB) * 0.5f), Vec3(0.05f, topY - baseY, 0.1f), P(body * 0.5f, MAT_STD));
+            b.box(Vec3(sd * (W * 0.5f + 0.1f), baseY + 0.12f, cabF - 0.12f), Vec3(0.18f, 0.12f, 0.1f), P(body));
+        }
+        if (v.cls == VehicleClass::Pickup) {
+            b.box(Vec3(0, clearance + lowH + 0.25f, -L * 0.3f), Vec3(W * 0.95f, 0.5f, L * 0.36f), P(body * 0.8f));
+            b.box(Vec3(0, clearance + lowH + 0.3f, -L * 0.3f), Vec3(W * 0.8f, 0.42f, L * 0.33f), P(Vec3(0.08f, 0.08f, 0.08f), MAT_STD));
+        }
+        if (v.cls == VehicleClass::Sports) b.box(Vec3(0, baseY + 0.18f, rz0 + 0.25f), Vec3(W * 0.9f, 0.05f, 0.3f), P(body * 0.6f));
     }
-    // Wheels
+    // Wheels: tyre, rim, hub; dark arch lip above each.
     float wy = 0.35f;
     float wz = s.wheelbase * 0.5f;
     for (int i = 0; i < 4; i++) {
-        float sx = (i % 2 ? 1.f : -1.f) * (W * 0.5f - 0.08f);
+        float sx = (i % 2 ? 1.f : -1.f) * (W * 0.5f - 0.1f);
         float sz = i < 2 ? wz : -wz;
         Mat3 wr = i < 2 ? Mat3::rotY(v.steerAngle) : Mat3();
-        b.box(Vec3(sx, wy, sz), Vec3(0.28f, 0.7f, 0.7f), P(Vec3(0.06f, 0.06f, 0.06f), MAT_STD), wr);
-        b.box(Vec3(sx * 1.02f, wy, sz), Vec3(0.26f, 0.38f, 0.38f), P(Vec3(0.6f, 0.6f, 0.62f), MAT_METAL), wr);
+        b.box(Vec3(sx, wy, sz), Vec3(0.26f, 0.62f, 0.7f), P(Vec3(0.05f, 0.05f, 0.05f), MAT_STD), wr);
+        b.box(Vec3(sx, wy, sz), Vec3(0.26f, 0.7f, 0.56f), P(Vec3(0.05f, 0.05f, 0.05f), MAT_STD), wr);
+        b.box(Vec3(sx * 1.03f, wy, sz), Vec3(0.24f, 0.42f, 0.42f), P(Vec3(0.62f, 0.63f, 0.66f), MAT_METAL), wr);
+        b.box(Vec3(sx * 1.06f, wy, sz), Vec3(0.22f, 0.12f, 0.12f), P(Vec3(0.2f, 0.2f, 0.22f), MAT_METAL), wr);
+        b.box(Vec3(sx * 1.04f, wy + 0.4f, sz), Vec3(0.12f, 0.1f, 0.9f), P(dark, MAT_STD));
     }
     // Lights
     float fz = L * 0.5f - frontDent + 0.01f, rz = -L * 0.5f + rearDent - 0.01f;

@@ -1,14 +1,9 @@
 // Minimal OpenGL loader: GL 1.1 entry points come from the system GL library; everything newer
 // is resolved at runtime through the platform layer (no GLEW/GLAD dependency).
 #pragma once
-#ifdef _WIN32
-#ifndef WIN32_LEAN_AND_MEAN
-#define WIN32_LEAN_AND_MEAN
-#endif
-#include <windows.h>
-#endif
-#include <GL/gl.h>
-#include <GL/glext.h>
+// SDL_opengl.h pulls in the system gl.h plus SDL's bundled glext.h, so this also builds with MSVC
+// (whose Windows SDK ships no glext.h). Function prototypes are not used: see loader below.
+#include <SDL_opengl.h>
 
 namespace tw {
 class Platform;

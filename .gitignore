@@ -13,3 +13,4 @@ test_settings.ini
 selftest_save.sav
 .vscode/
 .idea/
+/Build/package/

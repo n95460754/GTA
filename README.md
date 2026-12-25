@@ -1,51 +1,62 @@
-# NEXT GEN OPEN WORLD — Solmar Bay
+<div align="center">
 
-An original open-world action-adventure prototype set in **Solmar Bay**, a fictional coastal city in the
-fictional US state of **Coralina**. It runs on **Tidewater**, a small custom C++17 engine written for this
-project, with a modern OpenGL 3.3 renderer and a separate OpenGL 1.1 legacy renderer.
+<a href="https://github.com/n95460754/GTA/releases/latest"><img src="Documentation/media/hero.svg" alt="Next Gen Open World: Solmar Bay" width="100%"></a>
 
-All code, the city, the characters, the missions, the font and the music are original and generated
-procedurally. The project contains no third-party game assets.
+**An original open-world action game set in Solmar Bay, a fictional coastal city. Drive, fly, sail, run from the police and work your way up through the city's underworld.**
 
-![Ocean Strip at night](Documentation/screenshots/02_ocean_strip_night.jpg)
+<a href="https://github.com/n95460754/GTA/releases/latest"><img src="Documentation/media/btn-windows.svg" alt="Download for Windows (64-bit)" width="230"></a>
+<a href="https://github.com/n95460754/GTA/releases/latest"><img src="Documentation/media/btn-windows32.svg" alt="Download for Windows (32-bit)" width="230"></a>
+<a href="BUILDING.md"><img src="Documentation/media/btn-linux.svg" alt="Build on Linux" width="230"></a>
 
-| | |
-|---|---|
-| ![Day](Documentation/screenshots/01_ocean_strip_day.jpg) | ![Storm](Documentation/screenshots/03_storm_wet_roads.jpg) |
-| ![Chase](Documentation/screenshots/04_police_chase_searchlight.jpg) | ![Helicopter](Documentation/screenshots/05_helicopter_over_downtown.jpg) |
-| ![Penthouse](Documentation/screenshots/07_penthouse_interior.jpg) | ![Legacy renderer](Documentation/screenshots/08_legacy_gl11_renderer.jpg) |
+![version](https://img.shields.io/badge/version-0.2.0-ee3f7c?style=flat-square&labelColor=160a2e)
+![platforms](https://img.shields.io/badge/platforms-Windows%20%7C%20Linux-7c3fd6?style=flat-square&labelColor=160a2e)
+![engine](https://img.shields.io/badge/engine-custom%20C%2B%2B17-f58a2e?style=flat-square&labelColor=160a2e)
+![graphics](https://img.shields.io/badge/graphics-OpenGL%203.3%20%2B%201.1-5fb3ff?style=flat-square&labelColor=160a2e)
+![tests](https://img.shields.io/badge/tests-479%20checks%20%2B%20gameplay%20self--test-3fd67c?style=flat-square&labelColor=160a2e)
 
-All screenshots were rendered by the game itself (`--screenshot`) on Mesa's **software** rasterizer
-(llvmpipe) inside a headless Linux container. No GPU was used.
+<img src="Documentation/screenshots/02_ocean_strip_night.jpg" alt="Driving down the Ocean Strip at night under neon signs and palm trees" width="860">
 
-## What is actually playable today
+[What's inside](#whats-inside) · [Download & play](#download--play) · [Controls](#controls) · [Story](#story) · [Graphics](#graphics) · [Platforms](#platforms) · [For developers](#for-developers)
 
-| Area | Implemented |
-|---|---|
-| World | 2.8 × 2.8 km procedural map: 12 districts (Downtown, Ocean Strip, Solmar Beach, Palmetto Heights, Sunset Grove, Port Ravello, Ironside, Airport, Sawgrass Marsh, Cypress Hollow, Gator Point, Keystone Isle), road graph with signals, causeway bridge to the island, ~43,000 static objects, 1,700 street lamps |
-| Rendering (GL 3.3) | HDR, ACES tonemapping, bloom, sun shadow map with PCF, day/night cycle, volumetric-looking fog, wet roads with reflections in rain, animated water with fresnel, procedural lit windows, neon, 32 dynamic point lights, helicopter searchlight, LOD + frustum culling per city block, dynamic resolution |
-| Rendering (GL 1.1) | Fixed-function vertex-array renderer with per-vertex lighting and GL fog, for old hardware |
-| Player | Third and first person, walk, run, sprint with stamina, jump, swim, fall damage, pistol with ammo, aiming |
-| Vehicles | 15 classes: compact, sedan, sports, muscle, SUV, pickup, van, box truck, bus, taxi, police, ambulance, motorcycle, speedboat, helicopter. Grip/drift physics, handbrake, damage, dents, smoke, fire, explosions, sinking, working head/tail/brake lights, sirens, first-person car interior |
-| NPCs | Pedestrian types (residents, office workers, tourists, joggers, party-goers, shopkeepers, police) that depend on district and time of day. They walk sidewalks, cross at signals, chat, open umbrellas in rain, dodge, flee and cower |
-| Traffic | Lane following on the road graph, traffic lights, safe distances, yielding to sirens, honking, district-specific vehicle mix, parked cars on driveways |
-| Police | Original 5-star heat system. Crimes are only reported if a witness survives a phone call or police see the crime. Police search the last known position, which shows as a search circle, and lose you when you stay out of sight. Response escalates from patrols to pursuit, armed response, a helicopter with a searchlight and roadblocks. Includes traffic enforcement (red lights, speeding), crime-scene investigation and arrests |
-| Emergency services | Ambulances drive to bodies and clear the scene |
-| Missions | 5 story missions (dialogue, timed checkpoint races, stealing a vehicle, losing the cops, a boat run), plus taxi fares and the repeatable Runway Sprint |
-| Economy | Clothing store (8 outfits), diner and restaurant (healing), gun shop (ammo and armor), garage (repair, respray, engine upgrades), gas stations, hospital, a free motel save point, and a $5,000 penthouse you can buy, with a real interior on top of a 132 m tower |
-| Audio | Fully synthesized: engine, rotor and boat sounds, sirens with panning, rain, wind, ocean, gunshots, crashes, explosions, horns, thunder, and 3 original generative radio stations |
-| UI | HUD, rotating minimap, full-screen map, pause menu with live quality switching, controls screen, district and radio notifications, subtitles, speech bubbles |
-| Save | Plain-text versioned save file (F5 / F9 / motel / penthouse bed) |
-| Input | Keyboard and mouse, plus SDL game controllers |
+</div>
 
-### What it is not (yet)
+> **Original fan-made game.** Not affiliated with, approved or endorsed by Rockstar Games or Take-Two Interactive.
+> Every name, character, place, mission, line of dialogue and piece of music in this game is original.
 
-This is not a GTA VI–class production. The art style is deliberately **stylized**: everything is built from
-procedural boxes. There are no scanned assets, skeletal animation, cloth, ragdolls or voice acting.
-[ROADMAP.md](ROADMAP.md) lists what a full production would add, and
-[Documentation/TECHNICAL_FEASIBILITY.md](Documentation/TECHNICAL_FEASIBILITY.md) explains why.
+<a id="whats-inside"></a>
+## What's inside
 
-## Quick start (Linux)
+<table>
+<tr>
+<td width="50%" valign="top"><img src="Documentation/screenshots/01_ocean_strip_day.jpg" alt="Ocean Strip by day"><br><b>A living city</b><br>12 districts on a 2.8 km map: downtown towers, the art-deco Ocean Strip, beaches, a port, an airport, swamps, forest, a small town and an island reached by a causeway.</td>
+<td width="50%" valign="top"><img src="Documentation/screenshots/03_storm_wet_roads.jpg" alt="Storm with rain and wet roads"><br><b>Day, night and weather</b><br>A full 24-hour cycle plus clear, cloudy, rain, storm and fog. Roads get wet and reflective, people open umbrellas, and lightning lights up the sky.</td>
+</tr>
+<tr>
+<td valign="top"><img src="Documentation/screenshots/04_police_chase_rain.jpg" alt="Police chase in the rain"><br><b>Police that need witnesses</b><br>A 5-star system where a crime only counts if someone reports it. Police search where you were last seen, then send a helicopter with a searchlight and set up roadblocks.</td>
+<td valign="top"><img src="Documentation/screenshots/05_helicopter_dusk.jpg" alt="Helicopter over downtown at dusk"><br><b>Cars, bikes, boats, a helicopter</b><br>15 vehicle classes with drifting, damage, smoke, fire, explosions and sinking, working lights and sirens, and a first-person car interior.</td>
+</tr>
+<tr>
+<td valign="top"><img src="Documentation/screenshots/07_penthouse_interior.jpg" alt="Penthouse interior"><br><b>Property and shops</b><br>Buy a penthouse on top of a 132 m tower, change outfits, eat to heal, buy ammo and armor, repair and upgrade your car, or drive a taxi.</td>
+<td valign="top"><img src="Documentation/screenshots/06_beach_sunrise.jpg" alt="Sunrise on Solmar Beach"><br><b>Sound and radio</b><br>Every sound is synthesized by the game: engines, sirens, rain, waves and three original radio stations.</td>
+</tr>
+</table>
+
+<a id="download--play"></a>
+## Download & play
+
+### Windows
+
+1. Open **[Releases](https://github.com/n95460754/GTA/releases/latest)** and download
+   `NextGenOpenWorld-…-windows-x64.zip`. On a very old 32-bit PC, take the `-windows-x86` zip.
+2. Unzip it anywhere, then double-click **`NextGenOpenWorld.exe`** and press **Enter** on the title screen.
+3. If the window stays black or the PC is old, use **`Play (old PC - legacy graphics).bat`**.
+
+You need a graphics driver with OpenGL 3.3 (almost any PC from 2010 on). The legacy mode needs only
+OpenGL 1.1. Saves go to `%APPDATA%\NextGenOpenWorld\SolmarBay\`.
+
+> Windows SmartScreen may warn you because the exe is not code-signed. Click **More info → Run anyway**.
+
+### Linux
 
 ```bash
 sudo apt install build-essential cmake ninja-build libsdl2-dev libgl1-mesa-dev
@@ -53,61 +64,98 @@ sudo apt install build-essential cmake ninja-build libsdl2-dev libgl1-mesa-dev
 ./Build/linux/NextGenOpenWorld
 ```
 
-On Windows, see [BUILDING.md](BUILDING.md). The cross-compiled `.exe` builds and links, but it has **not**
-been run on real Windows yet. See [PLATFORM_SUPPORT.md](PLATFORM_SUPPORT.md).
-
+<a id="controls"></a>
 ## Controls
 
 | Action | Keyboard / Mouse | Gamepad |
 |---|---|---|
-| Move / drive | WASD (arrows also steer) | Left stick, RT/LT |
+| Move / drive | WASD | Left stick, RT / LT |
 | Look | Mouse | Right stick |
 | Sprint / jump | Shift / Space | A |
 | Enter / exit vehicle | F | Y |
 | Interact / skip dialogue | E | X |
-| Shoot / aim | LMB / RMB | RT / LT |
+| Shoot / aim | Left / right mouse | RT / LT |
 | Handbrake / horn | Space / Q | RB / L3 |
 | Helicopter up / down | Space / Ctrl | A / B |
-| Camera 1st/3rd person | V | R3 |
+| 1st / 3rd person | V | R3 |
 | Radio station | R | D-pad right |
 | Taxi job (in a taxi) | T | — |
-| Map / pause | M / Esc | Back / Start |
-| Quick save / load / stats | F5 / F9 / F3 | — |
+| Map / pause menu | M / Esc | Back / Start |
+| Quick save / load / FPS stats | F5 / F9 / F3 | — |
 
-## Testing
+<a id="story"></a>
+## Story
+
+Cal Reyes comes back to Solmar Bay after five years. Marisol Vega, who runs the Sunrise Diner on the Ocean
+Strip, has work for him.
+
+| # | Mission | What you do |
+|---|---|---|
+| 1 | Homecoming | Take Marisol's coupe to Dex's garage |
+| 2 | Shakedown Run | Hit every checkpoint against the clock |
+| 3 | Hot Cargo | Steal a van from the port, lose the police, deliver it |
+| 4 | Neon Nights | Win a street race down the Strip (night only) |
+| 5 | Island Run | Cross the causeway and race a speedboat back to the port |
+
+There is also a taxi job, a Runway Sprint time trial and shops all over the map. The full design is in
+[Documentation/GAME_DESIGN.md](Documentation/GAME_DESIGN.md).
+
+<a id="graphics"></a>
+## Graphics
+
+The modern renderer (OpenGL 3.3) uses:
+
+- HDR lighting with a cinematic color grade
+- Sun shadows
+- Light shafts through buildings and palms, and haze that turns golden near the sun
+- Bloom on neon and street lights
+- Wet roads and glossy car paint with sun glints
+- Ocean waves with reflections
+- Lit windows and shop fronts at night
+- Up to 32 dynamic lights: street lamps, headlights, police lights and the helicopter searchlight
+- Dynamic resolution, five quality profiles (Ultra → Legacy) and a separate OpenGL 1.1 renderer for old PCs
+
+**About realism:** GTA VI is made by more than 1,000 people over many years, with scanned 3D models and
+motion capture. This game is made by one developer, so everything is generated by code in a stylized look.
+It has the same kinds of **systems** (traffic, witnesses, police, missions, weather, property), but not the
+same photoreal artwork. See [ROADMAP.md](ROADMAP.md) for what comes next.
+
+<a id="platforms"></a>
+## Platforms
+
+| Platform | Status |
+|---|---|
+| Linux x86_64 | Built and run; tests, self-test and screenshots pass |
+| Windows 10 / 11 (x64) | Built. CI builds it natively with MSVC and runs the test suite on a Windows machine |
+| Windows 7 / 8 | Same build. Old GPUs switch to the legacy renderer automatically |
+| Windows XP / Vista (x86) | 32-bit build is provided; compatibility not verified yet |
+| Windows 95 / 98 / 2000 | Planned "Retro Edition" ([details](Compatibility/RETRO_EDITION.md)) |
+| PS4 homebrew | Not shipped ([why](Compatibility/PS4_HOMEBREW.md)) |
+
+The full matrix is in [PLATFORM_SUPPORT.md](PLATFORM_SUPPORT.md).
+
+<a id="for-developers"></a>
+## For developers
 
 ```bash
-./Build/linux/ngow_tests                    # 479 unit checks
-./Build/linux/NextGenOpenWorld --selftest   # headless 150 s gameplay simulation
-./Tools/capture_screenshots.sh              # renders every scene to PNG (needs xvfb-run)
+./Tools/run_tests.sh              # build + 479 unit checks + 150 s headless gameplay self-test
+./Tools/capture_screenshots.sh    # render every scene to PNG (works without a GPU)
+./Build/package_windows.sh        # cross-compile and zip the Windows x64 + x86 versions
 ```
 
-## Repository layout
+| Folder | Contents |
+|---|---|
+| `Engine/` | Math, renderer interface, OpenGL 3.3 and OpenGL 1.1 renderers, font |
+| `Platform/` | Window, input, gamepad and audio device (SDL2) |
+| `World/` | Procedural city, districts, roads, day/night, weather |
+| `Vehicles/` `Characters/` | Vehicle physics and models, people |
+| `AI/` | Traffic, pedestrians, police, ambulances |
+| `Missions/` `Audio/` `UI/` | Missions, synthesized audio and radio, HUD and map |
+| `Game/` | Game loop, player, camera, save/load, settings |
+| `Tests/` `Tools/` `Build/` | Tests, scripts, cross-compile toolchains |
 
-```
-Engine/      core math, renderer abstraction, GL 3.3 + GL 1.1 backends, bitmap font
-Platform/    platform abstraction + SDL2 backend (window, GL context, input, audio device)
-Physics/     static collision world (spatial hash, circle push-out, ray casts, line of sight)
-World/       procedural city generator, districts, roads, POIs, day/night and weather
-Vehicles/    vehicle specs, physics, damage, visuals and interiors
-Characters/  humanoid builder, outfits, NPC dialogue lines
-AI/          traffic, pedestrians, police / wanted system / emergency services
-Missions/    data-driven missions and side activities
-Audio/       procedural audio engine and generative radio
-UI/          2D drawing, HUD, minimap, map, menus
-Game/        game loop, player controller, camera, interactions, save/load, settings, main()
-Tests/       unit tests
-Tools/       test, screenshot and benchmark scripts
-Build/       build scripts and cross-compilation toolchains
-Assets/      asset policy (everything is procedural today)
-Compatibility/  per-platform notes (legacy Windows, retro edition, Linux, PS4 homebrew)
-Documentation/  feasibility, engine decision, architecture, performance, game design
-```
+Docs: [BUILDING](BUILDING.md) · [INSTALLATION](INSTALLATION.md) · [CONTRIBUTING](CONTRIBUTING.md) ·
+[Architecture](Documentation/ARCHITECTURE.md) · [Engine decision](Documentation/ENGINE_DECISION.md) ·
+[Feasibility](Documentation/TECHNICAL_FEASIBILITY.md) · [Performance](Documentation/PERFORMANCE.md)
 
-## Documentation
-
-[BUILDING](BUILDING.md) · [INSTALLATION](INSTALLATION.md) · [PLATFORM_SUPPORT](PLATFORM_SUPPORT.md) ·
-[ROADMAP](ROADMAP.md) · [CONTRIBUTING](CONTRIBUTING.md) ·
-[Feasibility](Documentation/TECHNICAL_FEASIBILITY.md) · [Engine decision](Documentation/ENGINE_DECISION.md) ·
-[Architecture](Documentation/ARCHITECTURE.md) · [Performance](Documentation/PERFORMANCE.md) ·
-[Game design](Documentation/GAME_DESIGN.md)
+<div align="center"><sub>Screenshots are captured by the game itself (<code>--screenshot</code>) using software rendering, so a real GPU looks the same and runs much faster.</sub></div>

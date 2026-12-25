@@ -242,6 +242,23 @@ struct Builder {
     Rng& rng;
     void building(const Vec3& c, const Vec3& s, const Vec4& col, bool sight = true) {
         o.major.push_back(makeBox(c, s, 0, col));
+        int mat = (int)std::floor(col.w + 0.0005f);
+        if (mat == MAT_BUILDING && s.y > 5.f && s.x > 6.f && s.z > 6.f) {
+            // Parapet lip around the roof and a darker plinth at street level.
+            float top = c.y + s.y * 0.5f;
+            Vec4 lip(col.x * 0.82f, col.y * 0.82f, col.z * 0.82f, matCode(MAT_STD));
+            o.detail.push_back(makeBox(Vec3(c.x, top + 0.45f, c.z - s.z * 0.5f + 0.15f), Vec3(s.x, 0.9f, 0.3f), 0, lip));
+            o.detail.push_back(makeBox(Vec3(c.x, top + 0.45f, c.z + s.z * 0.5f - 0.15f), Vec3(s.x, 0.9f, 0.3f), 0, lip));
+            o.detail.push_back(makeBox(Vec3(c.x - s.x * 0.5f + 0.15f, top + 0.45f, c.z), Vec3(0.3f, 0.9f, s.z), 0, lip));
+            o.detail.push_back(makeBox(Vec3(c.x + s.x * 0.5f - 0.15f, top + 0.45f, c.z), Vec3(0.3f, 0.9f, s.z), 0, lip));
+            if (c.y - s.y * 0.5f < 1.f)
+                o.detail.push_back(makeBox(Vec3(c.x, 0.6f, c.z), Vec3(s.x + 0.12f, 1.0f, s.z + 0.12f), 0, Vec4(col.x * 0.6f, col.y * 0.6f, col.z * 0.6f, matCode(MAT_STD))));
+            if (s.y > 18.f && rng.chance(0.35f)) {  // rooftop water tank on legs
+                Vec3 t(c.x + rng.range(-s.x * 0.25f, s.x * 0.25f), top, c.z + rng.range(-s.z * 0.25f, s.z * 0.25f));
+                for (int k = 0; k < 4; k++) o.detail.push_back(makeBox(t + Vec3(k % 2 ? 1.f : -1.f, 1.2f, k / 2 ? 1.f : -1.f), Vec3(0.2f, 2.4f, 0.2f), 0, Vec4(0.3f, 0.28f, 0.26f, matCode(MAT_METAL))));
+                o.detail.push_back(makeBox(t + Vec3(0, 3.6f, 0), Vec3(2.8f, 2.6f, 2.8f), 0.4f, Vec4(0.45f, 0.35f, 0.25f, matCode(MAT_STD))));
+            }
+        }
         o.cols.push_back({c - s * 0.5f, c + s * 0.5f, (uint16_t)(COL_SOLID | (sight ? COL_BLOCKS_SIGHT : 0))});
         o.maxY = std::max(o.maxY, c.y + s.y * 0.5f);
     }
@@ -264,25 +281,33 @@ struct Builder {
         o.maxY = std::max(o.maxY, c.y + s.y * 0.5f);
     }
     void palm(const Vec3& base, float h) {
-        float lean = rng.range(-0.18f, 0.18f), yaw = rng.range(0, TAU);
+        float lean = rng.range(-0.2f, 0.2f), yaw = rng.range(0, TAU);
         Vec3 dir = forwardFromYaw(yaw);
-        int segs = 4;
+        int segs = 7;
         Vec3 p = base;
         for (int i = 0; i < segs; i++) {
             float t = (i + 0.5f) / segs;
             Vec3 c = base + Vec3(0, h * t, 0) + dir * (lean * h * t * t);
-            Mat3 R = Mat3::rotY(yaw) * Mat3::rotX(lean * 1.2f * t);
-            propR(R, c, Vec3(0.45f - 0.05f * t, h / segs + 0.15f, 0.45f - 0.05f * t), C(0.55f, 0.45f, 0.33f, MAT_STD));
-            p = base + Vec3(0, h, 0) + dir * (lean * h);
+            Mat3 R = Mat3::rotY(yaw + i * 0.4f) * Mat3::rotX(lean * 1.6f * t);
+            float w = 0.5f - 0.18f * t;
+            float shade = (i % 2) ? 0.9f : 1.f;
+            propR(R, c, Vec3(w, h / segs + 0.05f, w), C(0.56f * shade, 0.47f * shade, 0.36f * shade, MAT_STD));
         }
-        int fronds = 7;
+        p = base + Vec3(0, h, 0) + dir * (lean * h);
+        int fronds = 11;
         for (int i = 0; i < fronds; i++) {
-            float a = yaw + i * TAU / fronds + rng.range(-0.2f, 0.2f);
-            Mat3 R = Mat3::rotY(a) * Mat3::rotX(rng.range(0.35f, 0.65f));
-            Vec3 c = p + R * Vec3(0, -0.2f, 2.2f);
-            propR(R, c, Vec3(1.1f, 0.12f, 4.6f), C(0.20f + rng.f() * 0.08f, 0.45f + rng.f() * 0.1f, 0.15f, MAT_FOLIAGE));
+            float a = yaw + i * TAU / fronds + rng.range(-0.15f, 0.15f);
+            float up = rng.range(-0.25f, 0.15f);
+            float len1 = rng.range(2.0f, 2.6f), len2 = rng.range(1.8f, 2.4f);
+            Vec4 g = C(0.16f + rng.f() * 0.08f, 0.40f + rng.f() * 0.12f, 0.12f, MAT_FOLIAGE);
+            Mat3 R1 = Mat3::rotY(a) * Mat3::rotX(up);
+            Vec3 c1 = p + R1 * Vec3(0, 0, len1 * 0.5f);
+            propR(R1, c1, Vec3(1.2f, 0.08f, len1), g);
+            Mat3 R2 = Mat3::rotY(a) * Mat3::rotX(up + rng.range(0.7f, 1.1f));
+            Vec3 tip = p + R1 * Vec3(0, 0, len1);
+            propR(R2, tip + R2 * Vec3(0, 0, len2 * 0.5f), Vec3(0.85f, 0.07f, len2), g);
         }
-        propR(Mat3::rotY(yaw), p + Vec3(0, -0.4f, 0), Vec3(0.8f, 0.6f, 0.8f), C(0.35f, 0.30f, 0.12f, MAT_STD));
+        propR(Mat3::rotY(yaw), p + Vec3(0, -0.35f, 0), Vec3(0.75f, 0.55f, 0.75f), C(0.32f, 0.27f, 0.12f, MAT_STD));
         o.cols.push_back({base - Vec3(0.3f, 0, 0.3f), base + Vec3(0.3f, h, 0.3f), COL_SOLID | COL_PROP});
     }
     void tree(const Vec3& base, float h, const Vec3& leaf) {
@@ -691,6 +716,35 @@ void City::generate(uint32_t seedIn, int detail, StaticWorld& col, int threads) 
                         o.detail.push_back(makeBox(c + Vec3(0, 3.6f, ROAD_HALF - 0.6f), Vec3(0.2f, 7.f, 0.2f), 0, C(0.3f, 0.3f, 0.32f, MAT_METAL)));
                         return;
                     }
+                    // Curbs on both sides and some street furniture on the sidewalk.
+                    for (int sd = -1; sd <= 1; sd += 2) {
+                        Vec3 across = dir == 0 ? Vec3(0, 0, (float)sd) : Vec3((float)sd, 0, 0);
+                        Vec3 mid = dir == 0 ? Vec3(x0 + CELL * 0.5f, 0, z0) : Vec3(x0, 0, z0 + CELL * 0.5f);
+                        Vec3 cpos = mid + across * (ROAD_HALF + 0.15f) + Vec3(0, 0.1f, 0);
+                        if (isWater(cpos.x + across.x * 2.f, cpos.z + across.z * 2.f)) continue;
+                        o.detail.push_back(makeBox(cpos, Vec3(0.3f, 0.2f, CELL - ROAD_HALF * 2.f), yaw, C(0.72f, 0.72f, 0.7f, MAT_STD)));
+                        if (detail < 1) continue;
+                        float along = rng.range(-30.f, 30.f);
+                        Vec3 along3 = dir == 0 ? Vec3(along, 0, 0) : Vec3(0, 0, along);
+                        Vec3 sw = mid + along3 + across * (ROAD_HALF + 2.6f) + Vec3(0, LAND_Y, 0);
+                        float r = rng.f();
+                        float faceRoad = yawFromDir(-across);
+                        if (r < 0.25f) {  // bench
+                            b.prop(sw + Vec3(0, 0.45f, 0), Vec3(1.8f, 0.08f, 0.5f), faceRoad + PI * 0.5f, C(0.45f, 0.3f, 0.2f, MAT_STD));
+                            b.prop(sw + Vec3(0, 0.75f, 0) - across * 0.25f, Vec3(1.8f, 0.5f, 0.08f), faceRoad + PI * 0.5f, C(0.45f, 0.3f, 0.2f, MAT_STD));
+                            b.prop(sw + Vec3(0, 0.22f, 0), Vec3(1.6f, 0.44f, 0.3f), faceRoad + PI * 0.5f, C(0.2f, 0.2f, 0.22f, MAT_METAL));
+                        } else if (r < 0.45f) {  // trash bin
+                            b.prop(sw + Vec3(0, 0.5f, 0), Vec3(0.6f, 1.0f, 0.6f), 0, C(0.15f, 0.32f, 0.2f, MAT_METAL), true);
+                        } else if (r < 0.6f) {  // hydrant
+                            b.prop(sw + Vec3(0, 0.35f, 0) + across * -1.4f, Vec3(0.28f, 0.7f, 0.28f), 0.4f, C(0.85f, 0.12f, 0.1f, MAT_PAINT), true);
+                            b.prop(sw + Vec3(0, 0.45f, 0) + across * -1.4f, Vec3(0.5f, 0.1f, 0.12f), 0.4f, C(0.85f, 0.12f, 0.1f, MAT_PAINT));
+                        } else if (r < 0.68f) {  // bus stop shelter
+                            b.prop(sw + Vec3(0, 2.5f, 0), Vec3(3.6f, 0.12f, 1.6f), faceRoad + PI * 0.5f, C(0.85f, 0.85f, 0.88f, MAT_METAL));
+                            b.prop(sw + Vec3(0, 1.25f, 0) - across * 0.7f, Vec3(3.6f, 2.4f, 0.05f), faceRoad + PI * 0.5f, C(0.5f, 0.6f, 0.65f, MAT_GLASS));
+                            b.prop(sw + Vec3(1.6f * (dir == 0 ? 1.f : 0.f), 1.3f, 1.6f * (dir == 0 ? 0.f : 1.f)), Vec3(0.12f, 2.5f, 0.12f), 0, C(0.3f, 0.3f, 0.32f, MAT_METAL));
+                            b.prop(sw + Vec3(0, 1.3f, 0) - across * 0.66f, Vec3(1.2f, 1.6f, 0.06f), faceRoad + PI * 0.5f, C(0.9f, 0.85f, 0.7f, MAT_EMISSIVE));
+                        }
+                    }
                     // Street lamps on alternating sides.
                     for (int k = 0; k < 2; k++) {
                         float t = (k + 0.5f) / 2.f;
@@ -892,7 +946,7 @@ void City::generate(uint32_t seedIn, int detail, StaticWorld& col, int threads) 
 
     // Player start: on the sidewalk outside the Sunrise Diner.
     const POI* diner = findPOI(POIType::Diner);
-    playerStart = diner ? diner->pos + Vec3(-1.0f, 0, -6.f) : Vec3(1500, LAND_Y, 1200);
+    playerStart = diner ? diner->pos + Vec3(-1.0f, 0, -11.f) : Vec3(1500, LAND_Y, 1200);
     playerStartYaw = 0.f;
     std::printf("[world] Generated %d instances in %d chunks, %d colliders, %d lamps, %d POIs, %d parking spots\n",
                 (int)instances.size(), (int)chunks.size(), col.count(), (int)lamps.size(), (int)pois.size(), (int)parking.size());

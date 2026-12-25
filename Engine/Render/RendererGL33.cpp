@@ -275,6 +275,23 @@ public:
         glUniform1f(glGetUniformLocation(progComposite_, "uExposure"), fp.exposure);
         glUniform1f(glGetUniformLocation(progComposite_, "uSat"), fp.saturation);
         glUniform1f(glGetUniformLocation(progComposite_, "uTime"), fp.time);
+        glActiveTexture(GL_TEXTURE2);
+        glBindTexture(GL_TEXTURE_2D, hdr_.depth);
+        glUniform1i(glGetUniformLocation(progComposite_, "uDepth"), 2);
+        {
+            Vec4 sc = viewProj * Vec4(fp.camPos + fp.sunDir * 5000.f, 1.f);
+            float vis = 0.f, su = 0.5f, sv = 0.5f;
+            if (sc.w > 0.f) {
+                su = sc.x / sc.w * 0.5f + 0.5f; sv = sc.y / sc.w * 0.5f + 0.5f;
+                float edge = std::max(std::fabs(su - 0.5f), std::fabs(sv - 0.5f));
+                vis = clampf(1.f - (edge - 0.5f) / 0.4f, 0.f, 1.f) * smoothstepf(0.0f, 0.15f, fp.sunDir.y);
+                vis *= fp.night > 0.5f ? 0.15f : 1.f;
+                vis *= 1.f - fp.cloudCover * 0.6f;
+            }
+            glUniform2f(glGetUniformLocation(progComposite_, "uSunUV"), su, sv);
+            glUniform1f(glGetUniformLocation(progComposite_, "uSunVis"), vis);
+            glUniform3f(glGetUniformLocation(progComposite_, "uSunCol"), fp.sunColor.x * 0.6f, fp.sunColor.y * 0.55f, fp.sunColor.z * 0.45f);
+        }
         glDrawArrays(GL_TRIANGLES, 0, 3);
         glActiveTexture(GL_TEXTURE0);
         stats.drawCalls++;

@@ -1,0 +1,71 @@
+name: Build and test
+
+on:
+  push:
+    branches: [main, "claude/**"]
+    tags: ["v*"]
+  pull_request:
+  workflow_dispatch:
+
+jobs:
+  linux:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - name: Dependencies
+        run: sudo apt-get update && sudo apt-get install -y ninja-build libsdl2-dev libgl1-mesa-dev xvfb mesa-utils
+      - name: Build
+        run: ./Build/build_linux.sh
+      - name: Unit tests + headless gameplay self-test
+        run: ctest --test-dir Build/linux --output-on-failure
+      - name: Render screenshots (software GL)
+        run: ./Tools/capture_screenshots.sh
+      - uses: actions/upload-artifact@v4
+        with:
+          name: screenshots-linux
+          path: Build/screenshots/*.png
+
+  windows-native:
+    # Builds with MSVC and RUNS the unit tests and the gameplay self-test on a real Windows machine.
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Download SDL2 (official VC dev package)
+        shell: pwsh
+        run: |
+          Invoke-WebRequest -Uri https://github.com/libsdl-org/SDL/releases/download/release-2.30.10/SDL2-devel-2.30.10-VC.zip -OutFile sdl2.zip
+          Expand-Archive sdl2.zip -DestinationPath C:\sdl2
+      - name: Configure
+        run: cmake -S . -B Build/msvc -A x64 -DSDL2_DIR=C:/sdl2/SDL2-2.30.10/cmake
+      - name: Build
+        run: cmake --build Build/msvc --config Release
+      - name: Copy SDL2.dll
+        shell: pwsh
+        run: Copy-Item C:\sdl2\SDL2-2.30.10\lib\x64\SDL2.dll Build\msvc\Release\
+      - name: Unit tests
+        run: Build\msvc\Release\ngow_tests.exe
+      - name: Headless gameplay self-test
+        shell: pwsh
+        run: |
+          $p = Start-Process -FilePath Build\msvc\Release\NextGenOpenWorld.exe -ArgumentList "--selftest=150" -NoNewWindow -Wait -PassThru -RedirectStandardOutput selftest.txt
+          Get-Content selftest.txt
+          if ($p.ExitCode -ne 0) { exit 1 }
+
+  windows-package:
+    # Cross-compiled mingw builds (x64 + x86) packaged as the downloadable zips.
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - name: Toolchain
+        run: sudo apt-get update && sudo apt-get install -y ninja-build g++-mingw-w64-x86-64-posix g++-mingw-w64-i686-posix
+      - name: Build and package
+        run: ./Build/package_windows.sh
+      - uses: actions/upload-artifact@v4
+        with:
+          name: NextGenOpenWorld-windows
+          path: Build/package/*.zip
+      - name: Attach to release (tags only)
+        if: startsWith(github.ref, 'refs/tags/v')
+        uses: softprops/action-gh-release@v2
+        with:
+          files: Build/package/*.zip

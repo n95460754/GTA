@@ -104,12 +104,19 @@ void main(){
                 emit = wc * lit * uNight * 1.6;
             } else {
                 albedo *= 0.88 + 0.12*step(0.5, fract(cell.y*0.5));
+                albedo *= 0.82 + 0.18*noise(vec2((vWorld.x + vWorld.z)*0.35, vWorld.y*0.04));
+            }
+            // Ground-floor shop fronts on larger buildings: big glass, warm interiors.
+            if (vScale.y > 8.0 && yb > 0.4 && yb < 3.6 && abs(fc.x) < faceW*0.5 - 1.0 && fract(fc.x/7.0) > 0.12) {
+                albedo = vec3(0.05,0.05,0.06); rough = 0.05; f0 = 0.08; refl = 0.6;
+                float shop = step(0.35, hash12(floor(vec2(fc.x/7.0, seed*37.0 + an.x*5.0))));
+                emit = vec3(1.0,0.72,0.42) * shop * (0.12 + uNight*1.1);
             }
         }
     } else if (m == 2.0) {
         emit = albedo; albedo *= 0.1;
     } else if (m == 3.0) {
-        rough = 0.22; f0 = 0.05; refl = 0.35;
+        rough = 0.18; f0 = 0.06; refl = 0.45;
     } else if (m == 4.0) {
         rough = 0.04; f0 = 0.08; refl = 0.9; albedo *= 0.2;
     } else if (m == 5.0) {
@@ -196,10 +203,21 @@ void main(){
             col += uSpotCol * k * (albedo + vec3(0.05)) * max(dot(N, L), 0.0) * (2500.0/(d*d + 400.0));
         }
     }
+    if (m == 8.0 || m == 3.0) {  // sharp sun glints on water and clear coat
+        vec3 R = reflect(-V, N);
+        col += uSunColor * pow(max(dot(R, uSunDir), 0.0), m == 8.0 ? 1800.0 : 900.0) * (m == 8.0 ? 9.0 : 3.0) * sh;
+    }
+    if (an.y < 0.5 && m != 2.0) {  // contact shadow where walls and wheels meet the ground
+        float ao = mix(0.55, 1.0, smoothstep(0.0, 2.0, vWorld.y - 0.1));
+        col *= ao;
+    }
     col += emit;
     float dist = length(uCamPos - vWorld);
-    float fog = 1.0 - exp(-dist * uFogDensity);
-    col = mix(col, uFogColor, clamp(fog, 0.0, 1.0));
+    vec3 vd = (vWorld - uCamPos) / max(dist, 1e-3);
+    float hAvg = max(0.0, (uCamPos.y + vWorld.y) * 0.5);
+    float fog = 1.0 - exp(-dist * uFogDensity * exp(-hAvg / 160.0));
+    vec3 fogC = uFogColor + uSunColor * pow(max(dot(vd, uSunDir), 0.0), 8.0) * 0.12;
+    col = mix(col, fogC, clamp(fog, 0.0, 1.0));
     oColor = vec4(col, 1.0);
 }
 )GLSL";
@@ -310,15 +328,39 @@ static const char* kCompositeFS = R"GLSL(
 in vec2 vUV; out vec4 oColor;
 uniform sampler2D uScene;
 uniform sampler2D uBloom;
+uniform sampler2D uDepth;
 uniform float uBloomStr, uExposure, uSat, uTime;
+uniform vec2 uSunUV;
+uniform float uSunVis;
+uniform vec3 uSunCol;
 vec3 aces(vec3 x){ return clamp((x*(2.51*x+0.03))/(x*(2.43*x+0.59)+0.14), 0.0, 1.0); }
 void main(){
-    vec3 c = texture(uScene, vUV).rgb;
+    vec2 q0 = vUV - 0.5;
+    float ca = dot(q0, q0) * 0.006;
+    vec3 c = vec3(texture(uScene, vUV + q0*ca).r, texture(uScene, vUV).g, texture(uScene, vUV - q0*ca).b);
     c += texture(uBloom, vUV).rgb * uBloomStr;
+    if (uSunVis > 0.001) {  // screen-space light shafts: march towards the sun through sky pixels
+        vec2 dlt = (uSunUV - vUV) / 40.0;
+        vec2 uv = vUV;
+        float illum = 0.0, decay = 1.0;
+        float jitter = fract(sin(dot(vUV, vec2(12.9898,78.233)))*43758.5453);
+        uv += dlt * jitter;
+        for (int i = 0; i < 40; i++) {
+            uv += dlt;
+            float sky = step(0.99999, texture(uDepth, clamp(uv, 0.001, 0.999)).r);
+            illum += sky * decay;
+            decay *= 0.965;
+        }
+        float fall = 1.0 - clamp(length(uSunUV - vUV) * 1.1, 0.0, 1.0);
+        c += uSunCol * illum / 40.0 * uSunVis * fall * 0.5;
+    }
     c *= uExposure;
     c = aces(c);
     float l = dot(c, vec3(0.2126, 0.7152, 0.0722));
     c = mix(vec3(l), c, uSat);
+    c += vec3(-0.015, 0.005, 0.025) * (1.0 - l) + vec3(0.03, 0.012, -0.02) * l;  // teal shadows, warm highlights
+    c = clamp(c, 0.0, 1.0);
+    c = c*c*(3.0 - 2.0*c) * 0.25 + c * 0.75;  // gentle S-curve contrast
     c = pow(c, vec3(1.0/2.2));
     vec2 q = vUV - 0.5;
     c *= 1.0 - dot(q, q)*0.45;
