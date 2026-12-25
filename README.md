@@ -126,7 +126,7 @@ same photoreal artwork. See [ROADMAP.md](ROADMAP.md) for what comes next.
 | Platform | Status |
 |---|---|
 | Linux x86_64 | Built and run; tests, self-test and screenshots pass |
-| Windows 10 / 11 (x64) | Built. CI builds it natively with MSVC and runs the test suite on a Windows machine |
+| Windows 10 / 11 (x64) | Built. CI builds it with MSVC and runs all tests on Windows Server 2025: they pass. The game window itself is not yet tested on a Windows GPU |
 | Windows 7 / 8 | Same build. Old GPUs switch to the legacy renderer automatically |
 | Windows XP / Vista (x86) | 32-bit build is provided; compatibility not verified yet |
 | Windows 95 / 98 / 2000 | Planned "Retro Edition" ([details](Compatibility/RETRO_EDITION.md)) |

@@ -54,6 +54,8 @@ jobs:
   windows-package:
     # Cross-compiled mingw builds (x64 + x86) packaged as the downloadable zips.
     runs-on: ubuntu-24.04
+    permissions:
+      contents: write
     steps:
       - uses: actions/checkout@v4
       - name: Toolchain
