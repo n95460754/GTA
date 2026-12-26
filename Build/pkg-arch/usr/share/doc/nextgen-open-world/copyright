@@ -1,0 +1,11 @@
+Format: https://www.debian.org/doc/packaging-manuals/copyright-format/1.0/
+Upstream-Name: Next Gen Open World
+Source: https://github.com/n95460754/GTA
+
+Files: *
+Copyright: Next Gen Open World project
+License: custom (see project repository)
+
+Files: usr/share/nextgen-open-world/Assets/*
+Copyright: Poly Haven (https://polyhaven.com)
+License: CC0-1.0
