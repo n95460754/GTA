@@ -7,7 +7,7 @@ PS4 Linux distribution** (the community distributions are Arch-based and ship Me
 the PS4 GPU), the game's normal Linux build is the PS4 version. Install the same Arch package:
 
 ```bash
-sudo pacman -U nextgen-open-world-0.7.0-1-x86_64.pkg.tar.zst
+sudo pacman -U nextgen-open-world-0.7.1-1-x86_64.pkg.tar.zst
 ```
 
 Then start **Next Gen Open World** from the menu. If the screen stays black or the frame rate is low,

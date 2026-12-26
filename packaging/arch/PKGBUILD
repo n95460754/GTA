@@ -2,7 +2,7 @@
 # Build from source:  makepkg -si   (inside this directory)
 # Prebuilt package:   sudo pacman -U nextgen-open-world-<ver>-1-x86_64.pkg.tar.zst  (from the Releases page)
 pkgname=nextgen-open-world
-pkgver=0.7.0
+pkgver=0.7.1
 pkgrel=1
 pkgdesc="Original open-world action game set in the fictional coastal city of Solmar Bay"
 arch=('x86_64')

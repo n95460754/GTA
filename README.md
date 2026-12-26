@@ -8,7 +8,7 @@
 <a href="https://github.com/n95460754/GTA/releases/latest"><img src="Documentation/media/btn-windows32.svg" alt="Download for Windows (32-bit)" width="230"></a>
 <a href="https://github.com/n95460754/GTA/releases/latest"><img src="Documentation/media/btn-linux.svg" alt="Linux: .deb and Arch packages" width="230"></a>
 
-![version](https://img.shields.io/badge/version-0.7.0-ee3f7c?style=flat-square&labelColor=160a2e)
+![version](https://img.shields.io/badge/version-0.7.1-ee3f7c?style=flat-square&labelColor=160a2e)
 ![platforms](https://img.shields.io/badge/platforms-Windows%20%7C%20Linux-7c3fd6?style=flat-square&labelColor=160a2e)
 ![engine](https://img.shields.io/badge/engine-custom%20C%2B%2B17-f58a2e?style=flat-square&labelColor=160a2e)
 ![graphics](https://img.shields.io/badge/graphics-OpenGL%203.3%20%2B%201.1-5fb3ff?style=flat-square&labelColor=160a2e)
@@ -81,8 +81,8 @@ Download the package for your distribution from **[Releases](https://github.com/
 
 | Distribution | File | Install |
 |---|---|---|
-| Ubuntu 22.04+, Debian 12+, Linux Mint 21+, Pop!_OS, Zorin | `nextgen-open-world_0.7.0_amd64.deb` | Double-click it, or `sudo apt install ./nextgen-open-world_0.7.0_amd64.deb` |
-| Arch Linux, Manjaro, EndeavourOS, CachyOS | `nextgen-open-world-0.7.0-1-x86_64.pkg.tar.zst` | `sudo pacman -U nextgen-open-world-0.7.0-1-x86_64.pkg.tar.zst` |
+| Ubuntu 22.04+, Debian 12+, Linux Mint 21+, Pop!_OS, Zorin | `nextgen-open-world_0.7.1_amd64.deb` | Double-click it, or `sudo apt install ./nextgen-open-world_0.7.1_amd64.deb` |
+| Arch Linux, Manjaro, EndeavourOS, CachyOS | `nextgen-open-world-0.7.1-1-x86_64.pkg.tar.zst` | `sudo pacman -U nextgen-open-world-0.7.1-1-x86_64.pkg.tar.zst` |
 
 Then start **Next Gen Open World** from your app menu, or run `nextgen-open-world`. Old PCs can use the
 "Play with legacy graphics" entry in the right-click menu of the app icon.

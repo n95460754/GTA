@@ -4,11 +4,11 @@
 
 **Debian / Ubuntu / Mint** (glibc 2.34 or newer):
 ```bash
-sudo apt install ./nextgen-open-world_0.7.0_amd64.deb
+sudo apt install ./nextgen-open-world_0.7.1_amd64.deb
 ```
 **Arch / Manjaro / EndeavourOS:**
 ```bash
-sudo pacman -U nextgen-open-world-0.7.0-1-x86_64.pkg.tar.zst
+sudo pacman -U nextgen-open-world-0.7.1-1-x86_64.pkg.tar.zst
 ```
 Both install `/usr/bin/nextgen-open-world`, the assets in `/usr/share/nextgen-open-world`, and an
 app-menu entry with an icon. Uninstall with `sudo apt remove nextgen-open-world` or

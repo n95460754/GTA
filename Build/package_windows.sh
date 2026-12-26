@@ -3,7 +3,7 @@
 set -euo pipefail
 cd "$(dirname "$0")/.."
 ./Build/build_windows_cross.sh
-VER="${VER:-0.7.0}"
+VER="${VER:-0.7.1}"
 mkdir -p Build/package
 for A in x64 x86; do
   D="Build/package/NextGenOpenWorld-$VER-windows-$A"

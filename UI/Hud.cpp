@@ -283,7 +283,7 @@ void Hud::draw(World& w, UI2D& ui, const HudContext& ctx) {
             for (const char* l : credits) { ui.text(40 * s, y, l, s * 1.4f, Vec4(1, 1, 1, 0.85f), 0); y += 12 * s; }
             ui.text(40 * s, H - 30 * s, prompt("ESC BACK", ctx.gamepad), s * 1.3f, Vec4(1, 1, 1, 0.5f), 0);
         }
-        ui.text(W - 16 * s, H - 16 * s, "V0.7  ORIGINAL GAME - CUSTOM TIDEWATER ENGINE", s, Vec4(1, 1, 1, 0.45f), 2);
+        ui.text(W - 16 * s, H - 16 * s, "V0.7.1  ORIGINAL GAME - CUSTOM TIDEWATER ENGINE", s, Vec4(1, 1, 1, 0.45f), 2);
         drawControls(ui, ctx, s);
         return;
     }
