@@ -76,7 +76,7 @@ bool Settings::load(const std::string& path) {
 bool Settings::save(const std::string& path) const {
     std::ofstream f(path);
     if (!f) return false;
-    f << "# Next Gen Open World settings\n";
+    f << "# VICE: UNLEASHED settings\n";
     f << "profile=" << (int)profile << "\n";
     f << "mouse_sensitivity=" << mouseSensitivity << "\n";
     f << "invert_y=" << (invertY ? 1 : 0) << "\n";

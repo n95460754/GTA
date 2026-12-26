@@ -117,7 +117,7 @@ void MissionSystem::build(const City& city) {
         Objective b; b.type = ObjType::BoatTo; b.text = "SAIL TO PORT RAVELLO"; b.pos = Vec3(City::WORLD - 150.f, City::WATER_Y, 2550); b.radius = 30; b.timeLimit = 240;
         b.requireMissionVehicle = true; m.objs.push_back(b);
         Objective t2; t2.type = ObjType::Talk;
-        t2.lines = {"MARISOL: YOU DID IT. WELCOME HOME, CAL.", "THANKS FOR PLAYING THE NEXT GEN OPEN WORLD PROTOTYPE."};
+        t2.lines = {"MARISOL: YOU DID IT. WELCOME HOME, CAL.", "THANKS FOR PLAYING VICE: UNLEASHED."};
         m.objs.push_back(t2);
         defs.push_back(m);
     }
@@ -195,7 +195,7 @@ void MissionSystem::build(const City& city) {
         Objective l; l.type = ObjType::LoseWanted; l.text = "LOSE THE COPS"; m.objs.push_back(l);
         Objective t2; t2.type = ObjType::Talk;
         t2.lines = {"MARISOL: THE LEDGERS ARE ALL OVER THE NEWS. CRANE HOLDINGS IS FINISHED.",
-                    "NIA: SOLMAR BAY IS OURS AGAIN. FOR NOW.", "THE END. THANKS FOR PLAYING NEXT GEN OPEN WORLD."};
+                    "NIA: SOLMAR BAY IS OURS AGAIN. FOR NOW.", "THE END. THANKS FOR PLAYING VICE: UNLEASHED."};
         m.objs.push_back(t2);
         defs.push_back(m);
     }

@@ -2,7 +2,7 @@
 # Rough per-profile frame cost using the screenshot path (includes simulation; software GL if no GPU).
 set -euo pipefail
 cd "$(dirname "$0")/.."
-BIN=./Build/linux/NextGenOpenWorld
+BIN=./Build/linux/ViceUnleashed
 FRAMES=120
 for p in ultra high medium low legacy; do
   s=$(date +%s.%N)

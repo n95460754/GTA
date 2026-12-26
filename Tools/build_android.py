@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Build the Android APK (Build/package/NextGenOpenWorld-<ver>.apk) without Gradle:
+"""Build the Android APK (Build/package/ViceUnleashed-<ver>.apk) without Gradle:
 
   1. CMake + NDK: libmain.so (the game) and libSDL2.so for arm64-v8a and x86_64
   2. javac + d8: SDL's Java glue + GameActivity -> classes.dex
@@ -92,9 +92,9 @@ def main():
     pw = os.environ.get("NGOW_KEYSTORE_PASS", "android")
     if not os.path.exists(ks):
         run(["keytool", "-genkeypair", "-keystore", ks, "-storepass", pw, "-keypass", pw, "-alias", "ngow", "-keyalg", "RSA",
-             "-keysize", "2048", "-validity", "10000", "-dname", "CN=Next Gen Open World, O=Next Gen Open World"],
+             "-keysize", "2048", "-validity", "10000", "-dname", "CN=VICE: UNLEASHED, O=VICE: UNLEASHED"],
             stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
-    out = os.path.join(ROOT, "Build", "package", f"NextGenOpenWorld-{version}.apk")
+    out = os.path.join(ROOT, "Build", "package", f"ViceUnleashed-{version}.apk")
     os.makedirs(os.path.dirname(out), exist_ok=True)
     run([os.path.join(bt, "apksigner"), "sign", "--ks", ks, "--ks-pass", "pass:" + pw, "--key-pass", "pass:" + pw,
          "--ks-key-alias", "ngow", "--out", out, aligned])

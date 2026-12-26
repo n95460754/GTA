@@ -1,7 +1,7 @@
-# Maintainer: Next Gen Open World project
+# Maintainer: VICE: UNLEASHED project
 # Build from source:  makepkg -si   (inside this directory)
-# Prebuilt package:   sudo pacman -U nextgen-open-world-<ver>-1-x86_64.pkg.tar.zst  (from the Releases page)
-pkgname=nextgen-open-world
+# Prebuilt package:   sudo pacman -U vice-unleashed-<ver>-1-x86_64.pkg.tar.zst  (from the Releases page)
+pkgname=vice-unleashed
 pkgver=0.7.1
 pkgrel=1
 pkgdesc="Original open-world action game set in the fictional coastal city of Solmar Bay"
@@ -19,10 +19,10 @@ build() {
 }
 
 package() {
-  install -Dm755 build/NextGenOpenWorld "$pkgdir/usr/bin/nextgen-open-world"
-  install -d "$pkgdir/usr/share/nextgen-open-world/Assets"
-  cp -r "$srcdir/$pkgname/Assets/Textures" "$srcdir/$pkgname/Assets/Models" "$pkgdir/usr/share/nextgen-open-world/Assets/"
-  install -Dm644 "$srcdir/$pkgname/packaging/linux/nextgen-open-world.desktop" "$pkgdir/usr/share/applications/nextgen-open-world.desktop"
-  install -Dm644 "$srcdir/$pkgname/packaging/linux/nextgen-open-world.png" "$pkgdir/usr/share/icons/hicolor/256x256/apps/nextgen-open-world.png"
+  install -Dm755 build/ViceUnleashed "$pkgdir/usr/bin/vice-unleashed"
+  install -d "$pkgdir/usr/share/vice-unleashed/Assets"
+  cp -r "$srcdir/$pkgname/Assets/Textures" "$srcdir/$pkgname/Assets/Models" "$pkgdir/usr/share/vice-unleashed/Assets/"
+  install -Dm644 "$srcdir/$pkgname/packaging/linux/vice-unleashed.desktop" "$pkgdir/usr/share/applications/vice-unleashed.desktop"
+  install -Dm644 "$srcdir/$pkgname/packaging/linux/vice-unleashed.png" "$pkgdir/usr/share/icons/hicolor/256x256/apps/vice-unleashed.png"
   install -Dm644 "$srcdir/$pkgname/README.md" "$pkgdir/usr/share/doc/$pkgname/README.md"
 }

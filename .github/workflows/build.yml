@@ -28,11 +28,11 @@ jobs:
           python3 Tools/package_linux.py
       - name: Test-install the .deb
         run: |
-          sudo apt-get install -y ./Build/package/nextgen-open-world_*_amd64.deb
-          nextgen-open-world --selftest=150
+          sudo apt-get install -y ./Build/package/vice-unleashed_*_amd64.deb
+          vice-unleashed --selftest=150
       - uses: actions/upload-artifact@v4
         with:
-          name: NextGenOpenWorld-linux-packages
+          name: ViceUnleashed-linux-packages
           path: |
             Build/package/*.deb
             Build/package/*.pkg.tar.zst
@@ -70,7 +70,7 @@ jobs:
       - name: Headless gameplay self-test
         shell: pwsh
         run: |
-          $p = Start-Process -FilePath Build\msvc\Release\NextGenOpenWorld.exe -ArgumentList "--selftest=150" -NoNewWindow -Wait -PassThru -RedirectStandardOutput selftest.txt
+          $p = Start-Process -FilePath Build\msvc\Release\ViceUnleashed.exe -ArgumentList "--selftest=150" -NoNewWindow -Wait -PassThru -RedirectStandardOutput selftest.txt
           Get-Content selftest.txt
           if ($p.ExitCode -ne 0) { exit 1 }
 
@@ -101,7 +101,7 @@ jobs:
         if: ${{ !startsWith(github.ref, 'refs/tags/v') }}
       - uses: actions/upload-artifact@v4
         with:
-          name: NextGenOpenWorld-android-apk
+          name: ViceUnleashed-android-apk
           path: Build/package/*.apk
       - name: Attach APK to release (tags only)
         if: startsWith(github.ref, 'refs/tags/v')
@@ -122,7 +122,7 @@ jobs:
         run: ./Build/package_windows.sh
       - uses: actions/upload-artifact@v4
         with:
-          name: NextGenOpenWorld-windows
+          name: ViceUnleashed-windows
           path: Build/package/*.zip
       - name: Attach to release (tags only)
         if: startsWith(github.ref, 'refs/tags/v')

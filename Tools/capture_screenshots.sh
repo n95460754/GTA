@@ -3,7 +3,7 @@
 set -euo pipefail
 cd "$(dirname "$0")/.."
 OUT=Build/screenshots; mkdir -p "$OUT"
-BIN=./Build/linux/NextGenOpenWorld
+BIN=./Build/linux/ViceUnleashed
 run() { xvfb-run -a -s "-screen 0 1280x720x24" "$BIN" --no-audio --screenshot="$OUT/$1.png" --scene="$2" --time="$3" --weather="$4" --frames="${5:-90}" "${@:6}"; }
 run street      street    11   clear
 run night_drive drive     21.5 clear

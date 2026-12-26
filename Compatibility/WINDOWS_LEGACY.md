@@ -8,7 +8,7 @@
   and the game selects the legacy renderer.
 - The `Legacy` quality profile uses smaller draw distances, fewer props, 10 cars, 12 pedestrians, no dynamic
   lights, shadows or post-processing.
-- A 32-bit build: `Build/windows-x86/NextGenOpenWorld.exe` (PE32, subsystem version 5.x).
+- A 32-bit build: `Build/windows-x86/ViceUnleashed.exe` (PE32, subsystem version 5.x).
 
 ## Open questions (must be verified on real machines)
 | Question | Why it matters | How to verify |
@@ -18,4 +18,4 @@
 | Driver GL version on XP-era GPUs | GL 1.1 is guaranteed; 1.3+ isn't | Already handled: the legacy renderer needs only 1.1 |
 
 ## Recommended settings
-`NextGenOpenWorld.exe --profile=legacy` (or `--legacy`), 1024×768 window.
+`ViceUnleashed.exe --profile=legacy` (or `--legacy`), 1024×768 window.

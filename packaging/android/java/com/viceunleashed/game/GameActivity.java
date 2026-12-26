@@ -1,4 +1,4 @@
-package com.nextgen.openworld;
+package com.viceunleashed.game;
 
 import org.libsdl.app.SDLActivity;
 

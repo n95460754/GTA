@@ -26,7 +26,7 @@
   </g>
   <rect y="280" width="1200" height="80" fill="url(#sea)"/>
   <g fill="#ffd27a" opacity="0.5"><rect x="540" y="292" width="120" height="3"/><rect x="560" y="306" width="80" height="3"/><rect x="580" y="322" width="40" height="3"/></g>
-  <text x="600" y="92" text-anchor="middle" font-family="Arial Black, Arial, sans-serif" font-weight="900" font-size="58" fill="url(#title)" letter-spacing="3">NEXT GEN OPEN WORLD</text>
+  <text x="600" y="92" text-anchor="middle" font-family="Arial Black, Arial, sans-serif" font-weight="900" font-size="58" fill="url(#title)" letter-spacing="3">VICE: UNLEASHED</text>
   <text x="600" y="132" text-anchor="middle" font-family="Arial, sans-serif" font-weight="700" font-size="24" fill="#ffffff" letter-spacing="10">SOLMAR BAY</text>
   <text x="600" y="345" text-anchor="middle" font-family="Arial, sans-serif" font-size="15" fill="#c9b7ff">An original open-world action game · custom C++ engine · Windows &amp; Linux</text>
 </svg>

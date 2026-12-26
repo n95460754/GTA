@@ -15,7 +15,7 @@ sudo pacman -S base-devel cmake ninja sdl2 mesa
 
 ./Build/build_linux.sh            # Release build into Build/linux/
 ./Build/linux/ngow_tests          # unit tests
-./Build/linux/NextGenOpenWorld    # play
+./Build/linux/ViceUnleashed    # play
 ```
 
 Manual equivalent:
@@ -33,7 +33,7 @@ sudo apt install g++-mingw-w64-x86-64-posix g++-mingw-w64-i686-posix
 ./Build/build_windows_cross.sh        # downloads the official SDL2 mingw dev package into Build/deps/
 ```
 
-Outputs: `Build/windows-x64/NextGenOpenWorld.exe` (64-bit) and `Build/windows-x86/NextGenOpenWorld.exe`
+Outputs: `Build/windows-x64/ViceUnleashed.exe` (64-bit) and `Build/windows-x86/ViceUnleashed.exe`
 (32-bit), each with `SDL2.dll` next to it. The C++ runtime is linked statically.
 
 ## Windows: native (MSVC)
@@ -57,6 +57,6 @@ The MSVC build has not been compiled in this environment yet. Please report any 
 
 ## Runtime flags
 
-Run `NextGenOpenWorld --help` for the full list. The most useful ones are `--profile=…`, `--legacy`,
+Run `ViceUnleashed --help` for the full list. The most useful ones are `--profile=…`, `--legacy`,
 `--time=21.5`, `--weather=rain`, `--play`, `--screenshot=out.png --scene=drive --frames=120` and
 `--selftest`.

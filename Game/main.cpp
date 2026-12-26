@@ -9,7 +9,7 @@
 
 static void usage() {
     std::printf(
-        "Next Gen Open World - Solmar Bay prototype\n"
+        "VICE: UNLEASHED - Solmar Bay prototype\n"
         "  --profile=ultra|high|medium|low|legacy   quality profile\n"
         "  --legacy                                  force the OpenGL 1.1 fixed-function renderer\n"
         "  --width=N --height=N --fullscreen         window\n"

@@ -1,6 +1,6 @@
 <div align="center">
 
-<a href="https://github.com/n95460754/GTA/releases/latest"><img src="Documentation/media/hero.svg" alt="Next Gen Open World: Solmar Bay" width="100%"></a>
+<a href="https://github.com/n95460754/GTA/releases/latest"><img src="Documentation/media/hero.svg" alt="VICE: UNLEASHED: Solmar Bay" width="100%"></a>
 
 **An original open-world action game set in Solmar Bay, a fictional coastal city. Drive, fly, sail, run from the police and work your way up through the city's underworld.**
 
@@ -66,12 +66,12 @@
 ### Windows
 
 1. Open **[Releases](https://github.com/n95460754/GTA/releases/latest)** and download
-   `NextGenOpenWorld-…-windows-x64.zip`. On a very old 32-bit PC, take the `-windows-x86` zip.
-2. Unzip it anywhere, then double-click **`NextGenOpenWorld.exe`** and press **Enter** on the title screen.
+   `ViceUnleashed-…-windows-x64.zip`. On a very old 32-bit PC, take the `-windows-x86` zip.
+2. Unzip it anywhere, then double-click **`ViceUnleashed.exe`** and press **Enter** on the title screen.
 3. If the window stays black or the PC is old, use **`Play (old PC - legacy graphics).bat`**.
 
 You need a graphics driver with OpenGL 3.3 (almost any PC from 2010 on). The legacy mode needs only
-OpenGL 1.1. Saves go to `%APPDATA%\NextGenOpenWorld\SolmarBay\`.
+OpenGL 1.1. Saves go to `%APPDATA%\ViceUnleashed\SolmarBay\`.
 
 > Windows SmartScreen may warn you because the exe is not code-signed. Click **More info → Run anyway**.
 
@@ -81,17 +81,17 @@ Download the package for your distribution from **[Releases](https://github.com/
 
 | Distribution | File | Install |
 |---|---|---|
-| Ubuntu 22.04+, Debian 12+, Linux Mint 21+, Pop!_OS, Zorin | `nextgen-open-world_0.7.1_amd64.deb` | Double-click it, or `sudo apt install ./nextgen-open-world_0.7.1_amd64.deb` |
-| Arch Linux, Manjaro, EndeavourOS, CachyOS | `nextgen-open-world-0.7.1-1-x86_64.pkg.tar.zst` | `sudo pacman -U nextgen-open-world-0.7.1-1-x86_64.pkg.tar.zst` |
+| Ubuntu 22.04+, Debian 12+, Linux Mint 21+, Pop!_OS, Zorin | `vice-unleashed_0.7.1_amd64.deb` | Double-click it, or `sudo apt install ./vice-unleashed_0.7.1_amd64.deb` |
+| Arch Linux, Manjaro, EndeavourOS, CachyOS | `vice-unleashed-0.7.1-1-x86_64.pkg.tar.zst` | `sudo pacman -U vice-unleashed-0.7.1-1-x86_64.pkg.tar.zst` |
 
-Then start **Next Gen Open World** from your app menu, or run `nextgen-open-world`. Old PCs can use the
+Then start **VICE: UNLEASHED** from your app menu, or run `vice-unleashed`. Old PCs can use the
 "Play with legacy graphics" entry in the right-click menu of the app icon.
 
 Arch users who prefer to build from source can run `makepkg -si` in [`packaging/arch`](packaging/arch).
 
 ### Android
 
-Download `NextGenOpenWorld-0.7.1.apk` from **[Releases](https://github.com/n95460754/GTA/releases/latest)**, open it on
+Download `ViceUnleashed-0.7.1.apk` from **[Releases](https://github.com/n95460754/GTA/releases/latest)**, open it on
 your phone or tablet and allow "Install unknown apps" when Android asks. Needs Android 7.0 or newer and
 OpenGL ES 3 (almost every phone since 2016), 64-bit ARM or x86_64.
 

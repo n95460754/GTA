@@ -177,7 +177,7 @@ public:
     void setMouseCaptured(bool c) override { if (window_) SDL_SetRelativeMouseMode(c ? SDL_TRUE : SDL_FALSE); }
     void* glGetProc(const char* name) override { return SDL_GL_GetProcAddress(name); }
     std::string userDataPath() const override {
-        char* p = SDL_GetPrefPath("NextGenOpenWorld", "SolmarBay");
+        char* p = SDL_GetPrefPath("NextGenOpenWorld", "SolmarBay");  // old name kept so existing saves are found
         std::string s = p ? p : "./";
         if (p) SDL_free(p);
         return s;

@@ -4,4 +4,4 @@ set -euo pipefail
 cd "$(dirname "$0")/.."
 ./Build/build_linux.sh
 ./Build/linux/ngow_tests
-./Build/linux/NextGenOpenWorld --selftest=150
+./Build/linux/ViceUnleashed --selftest=150

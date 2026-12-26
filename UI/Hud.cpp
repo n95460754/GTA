@@ -260,8 +260,8 @@ void Hud::draw(World& w, UI2D& ui, const HudContext& ctx) {
         ui.rect(0, 0, W * 0.42f, H, Vec4(0.02f, 0.0f, 0.06f, 0.55f));
         float t = ctx.titleTime;
         float big = s * 3.f;
-        ui.text(40 * s, H * 0.14f, "NEXT GEN", big + s, Vec4(1.f, 0.45f + 0.1f * std::sin(t * 2.f), 0.8f, 1), 0);
-        ui.text(40 * s, H * 0.14f + 30 * s, "OPEN WORLD", big + s, Vec4(1.f, 0.45f + 0.1f * std::sin(t * 2.f + 1.f), 0.8f, 1), 0);
+        ui.text(40 * s, H * 0.14f, "VICE:", big + s, Vec4(1.f, 0.45f + 0.1f * std::sin(t * 2.f), 0.8f, 1), 0);
+        ui.text(40 * s, H * 0.14f + 30 * s, "UNLEASHED", big + s, Vec4(1.f, 0.45f + 0.1f * std::sin(t * 2.f + 1.f), 0.8f, 1), 0);
         ui.text(40 * s, H * 0.14f + 62 * s, "SOLMAR BAY", big - s, kCyan, 0);
         if (ctx.screen == Screen::Title) {
             for (int i = 0; i < (int)ctx.items.size(); i++) {
@@ -273,7 +273,7 @@ void Hud::draw(World& w, UI2D& ui, const HudContext& ctx) {
             ui.text(40 * s, H - 30 * s, prompt("ARROWS / ENTER", ctx.gamepad) + (ctx.gamepad ? "   STICK / [A]" : ""), s * 1.3f, Vec4(1, 1, 1, 0.5f), 0);
         } else {
             static const char* credits[] = {
-                "A GAME BY THE NEXT GEN OPEN WORLD PROJECT", "", "ENGINE: TIDEWATER (CUSTOM C++17)",
+                "A GAME BY THE VICE: UNLEASHED PROJECT", "", "ENGINE: TIDEWATER (CUSTOM C++17)",
                 "RENDERING: OPENGL 3.3 HDR / OPENGL 1.1 LEGACY", "PLATFORM LAYER: SDL2 (ZLIB LICENSE)",
                 "IMAGE DECODING: STB_IMAGE BY SEAN BARRETT (PUBLIC DOMAIN)", "",
                 "PHOTO-SCANNED TEXTURES AND 3D MODELS:", "POLY HAVEN - POLYHAVEN.COM (CC0)", "",

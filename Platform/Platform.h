@@ -54,7 +54,7 @@ struct WindowConfig {
     bool vsync = true;
     bool hidden = false;  // for automated screenshot capture
     GraphicsApi api = GraphicsApi::OpenGL33Core;
-    std::string title = "Next Gen Open World";
+    std::string title = "VICE: UNLEASHED";
 };
 
 using AudioCallback = std::function<void(float* stereoOut, int frames)>;

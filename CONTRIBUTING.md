@@ -6,7 +6,7 @@
    Everything in the repo is original or procedurally generated.
 2. **Never break the loop.** Before you open a PR, run:
    ```bash
-   ./Build/build_linux.sh && ./Build/linux/ngow_tests && ./Build/linux/NextGenOpenWorld --selftest
+   ./Build/build_linux.sh && ./Build/linux/ngow_tests && ./Build/linux/ViceUnleashed --selftest
    ```
 3. **Keep the simulation headless.** Code in `AI/`, `Missions/`, `Physics/`, `Vehicles/` (physics part),
    `World/` and `Game/World*` must not call GL, SDL or OS APIs.

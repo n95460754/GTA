@@ -557,8 +557,8 @@ private:
     void loadMeshes(Platform* platform) {
         std::string base = platform->basePath();
         const std::string candidates[] = {base + "Assets/Models/", base + "../Assets/Models/", base + "../../Assets/Models/",
-                                          base + "../../../Assets/Models/", base + "../share/nextgen-open-world/Assets/Models/",
-                                          "/usr/share/nextgen-open-world/Assets/Models/", "Assets/Models/", "../../Assets/Models/"};
+                                          base + "../../../Assets/Models/", base + "../share/vice-unleashed/Assets/Models/",
+                                          "/usr/share/vice-unleashed/Assets/Models/", "Assets/Models/", "../../Assets/Models/"};
         std::string dir;
         for (const std::string& c : candidates) { std::ifstream f(c + std::string(meshFileName(0)) + ".mesh", std::ios::binary); if (f) { dir = c; break; } }
         if (dir.empty()) { std::printf("[render] model library not found; props use proxy boxes\n"); return; }
@@ -679,8 +679,8 @@ private:
         static const char* names[kLayers] = {"asphalt", "paving", "sand", "grass", "stucco", "facade", "brick", "bark", "metal", "concrete", "plaster", "rooftiles"};
         std::string base = platform->basePath();
         const std::string candidates[] = {base + "Assets/Textures/", base + "../Assets/Textures/", base + "../../Assets/Textures/",
-                                          base + "../../../Assets/Textures/", base + "../share/nextgen-open-world/Assets/Textures/",
-                                          "/usr/share/nextgen-open-world/Assets/Textures/", "Assets/Textures/", "../../Assets/Textures/"};
+                                          base + "../../../Assets/Textures/", base + "../share/vice-unleashed/Assets/Textures/",
+                                          "/usr/share/vice-unleashed/Assets/Textures/", "Assets/Textures/", "../../Assets/Textures/"};
         std::string dir;
         for (const std::string& c : candidates) {
             std::ifstream f(c + "asphalt_albedo.jpg", std::ios::binary);

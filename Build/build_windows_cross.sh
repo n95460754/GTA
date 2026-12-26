@@ -20,5 +20,5 @@ for ARCH in x86_64:x64 i686:x86; do
     -DCMAKE_TOOLCHAIN_FILE="Build/cmake/mingw-w64-$TRIPLE.cmake" \
     -DNGOW_SDL2_ROOT="$PKG/$TRIPLE-w64-mingw32"
   cmake --build "Build/windows-$NAME"
-  echo "Built: Build/windows-$NAME/NextGenOpenWorld.exe (+ SDL2.dll)"
+  echo "Built: Build/windows-$NAME/ViceUnleashed.exe (+ SDL2.dll)"
 done
