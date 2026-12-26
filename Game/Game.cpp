@@ -815,6 +815,9 @@ void Game::buildFrame(FrameParams& fp, std::vector<BoxInstance>& dyn) {
     fp.bloom = st.bloom;
     fp.textures = st.textures;
     fp.ssao = st.ssao;
+    fp.ssr = st.ssr;
+    fp.motionBlur = st.motionBlur;
+    fp.dofFocus = (w.cinematic && screen_ == Screen::Playing) ? length(w.playerPos() - w.camPos) : 0.f;
     fp.renderScale = clampf(st.renderScale * (st.dynamicResolution ? dynScale_ : 1.f), 0.4f, 1.f);
     if (w.env.lightning > 0) fp.ambSky = fp.ambSky + Vec3(0.6f, 0.65f, 0.8f) * w.env.lightning;
     Mat4 vp = fp.proj * fp.view;
@@ -1048,6 +1051,8 @@ void Game::rebuildMenu() {
             it.push_back({"VIBRATION", onoff(st.vibration)});
             it.push_back({"PHOTO TEXTURES", onoff(st.textures)});
             it.push_back({"AMBIENT OCCLUSION", onoff(st.ssao)});
+            it.push_back({"REFLECTIONS", onoff(st.ssr)});
+            it.push_back({"MOTION BLUR", onoff(st.motionBlur > 0.f)});
             it.push_back({"FULLSCREEN", onoff(st.fullscreen)});
             it.push_back({"SHOW FPS", onoff(hudCtx_.showStats)});
             it.push_back({"BACK", ""});
@@ -1077,6 +1082,8 @@ void Game::adjustSetting(const std::string& l, int dir, const std::string& setti
     else if (l == "VIBRATION") { st.vibration = !st.vibration; if (st.vibration && platform_) platform_->rumble(0.5f, 0.5f, 200); }
     else if (l == "PHOTO TEXTURES") st.textures = !st.textures;
     else if (l == "AMBIENT OCCLUSION") st.ssao = !st.ssao;
+    else if (l == "REFLECTIONS") st.ssr = !st.ssr;
+    else if (l == "MOTION BLUR") st.motionBlur = st.motionBlur > 0.f ? 0.f : 0.6f;
     else if (l == "FULLSCREEN") { st.fullscreen = !st.fullscreen; if (platform_) platform_->setFullscreen(st.fullscreen); }
     else if (l == "SHOW FPS") hudCtx_.showStats = !hudCtx_.showStats;
     else return;

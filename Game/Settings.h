@@ -22,6 +22,8 @@ struct Settings {
     bool legacyRenderer = false;
     bool textures = true, ssao = true;
     float meshDistance = 110.f;
+    bool ssr = true;
+    float motionBlur = 0.6f;
     // User preferences
     float mouseSensitivity = 1.0f;
     bool invertY = false;

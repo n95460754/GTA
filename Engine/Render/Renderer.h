@@ -78,6 +78,9 @@ struct FrameParams {
     bool ssao = true;       // screen-space ambient occlusion
     std::vector<MeshDraw> meshes;  // visible model instances this frame
     float meshDistance = 110.f;
+    bool ssr = true;          // screen-space reflections on wet roads and water
+    float motionBlur = 0.f;   // 0 = off, 1 = full camera motion blur
+    float dofFocus = 0.f;     // >0: depth of field focused at this distance (cinematic camera)
 };
 
 struct Vert2D { float x, y, u, v; float r, g, b, a; };

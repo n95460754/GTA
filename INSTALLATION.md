@@ -2,17 +2,21 @@
 
 ## Linux
 
-From source (recommended today):
-
+**Debian / Ubuntu / Mint** (glibc 2.34 or newer):
 ```bash
-./Build/build_linux.sh
-sudo cmake --install Build/linux --prefix /usr/local   # installs /usr/local/bin/NextGenOpenWorld
-NextGenOpenWorld
+sudo apt install ./nextgen-open-world_0.6.0_amd64.deb
 ```
+**Arch / Manjaro / EndeavourOS:**
+```bash
+sudo pacman -U nextgen-open-world-0.6.0-1-x86_64.pkg.tar.zst
+```
+Both install `/usr/bin/nextgen-open-world`, the assets in `/usr/share/nextgen-open-world`, and an
+app-menu entry with an icon. Uninstall with `sudo apt remove nextgen-open-world` or
+`sudo pacman -R nextgen-open-world`.
 
-Runtime dependencies are `libSDL2-2.0.so.0` and `libGL.so.1`, which come with any desktop distro.
-
-A distribution-independent AppImage/Flatpak is on the roadmap. It has not been produced yet.
+Tested: the `.deb` was installed, run and removed on Ubuntu 24.04. The Arch package was installed with
+`pacman -U` and run on Arch Linux (December 2026 bootstrap, `sdl2-compat`, Mesa 26). The `PKGBUILD` was
+built with `makepkg`. All of these tests used software rendering, without a GPU.
 
 ## Windows
 

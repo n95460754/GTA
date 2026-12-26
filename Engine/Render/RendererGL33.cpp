@@ -46,7 +46,7 @@ static GLuint linkProgram(const char* vs, const char* fs) {
 }
 
 struct RenderTarget {
-    GLuint fbo = 0, color = 0, depth = 0;
+    GLuint fbo = 0, color = 0, depth = 0, color2 = 0;
     int w = 0, h = 0;
 };
 
@@ -308,6 +308,23 @@ public:
         glBindTexture(GL_TEXTURE_2D, fp.ssao ? ssao_.color : hdr_.color);
         glUniform1i(glGetUniformLocation(progComposite_, "uAO"), 3);
         glUniform1i(glGetUniformLocation(progComposite_, "uAOOn"), fp.ssao ? 1 : 0);
+        glActiveTexture(GL_TEXTURE4);
+        glBindTexture(GL_TEXTURE_2D, hdr_.color2);
+        glUniform1i(glGetUniformLocation(progComposite_, "uMat"), 4);
+        glActiveTexture(GL_TEXTURE0);
+        glUniform1i(glGetUniformLocation(progComposite_, "uSSROn"), fp.ssr ? 1 : 0);
+        {
+            Mat4 invP = fp.proj.inverse(), invVP = viewProj.inverse();
+            if (!hasPrevVP_) { prevVP_ = viewProj; hasPrevVP_ = true; }
+            glUniformMatrix4fv(glGetUniformLocation(progComposite_, "uProj"), 1, GL_FALSE, fp.proj.m);
+            glUniformMatrix4fv(glGetUniformLocation(progComposite_, "uInvProj"), 1, GL_FALSE, invP.m);
+            glUniformMatrix4fv(glGetUniformLocation(progComposite_, "uView"), 1, GL_FALSE, fp.view.m);
+            glUniformMatrix4fv(glGetUniformLocation(progComposite_, "uInvVP"), 1, GL_FALSE, invVP.m);
+            glUniformMatrix4fv(glGetUniformLocation(progComposite_, "uPrevVP"), 1, GL_FALSE, prevVP_.m);
+            glUniform1f(glGetUniformLocation(progComposite_, "uMotionBlur"), fp.motionBlur);
+            glUniform1f(glGetUniformLocation(progComposite_, "uDofFocus"), fp.dofFocus);
+            prevVP_ = viewProj;
+        }
         {
             Vec4 sc = viewProj * Vec4(fp.camPos + fp.sunDir * 5000.f, 1.f);
             float vis = 0.f, su = 0.5f, sv = 0.5f;
@@ -477,7 +494,15 @@ private:
         glGenFramebuffers(1, &t.fbo);
         glBindFramebuffer(GL_FRAMEBUFFER, t.fbo);
         glFramebufferTexture2D(GL_FRAMEBUFFER, GL_COLOR_ATTACHMENT0, GL_TEXTURE_2D, t.color, 0);
-        if (depth) {
+        if (depth) {  // scene target: + material buffer (reflection mask) for SSR
+            glGenTextures(1, &t.color2);
+            glBindTexture(GL_TEXTURE_2D, t.color2);
+            glTexImage2D(GL_TEXTURE_2D, 0, GL_RGBA8, w, h, 0, GL_RGBA, GL_UNSIGNED_BYTE, nullptr);
+            glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_NEAREST);
+            glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_NEAREST);
+            glFramebufferTexture2D(GL_FRAMEBUFFER, GL_COLOR_ATTACHMENT1, GL_TEXTURE_2D, t.color2, 0);
+            GLenum bufs[2] = {GL_COLOR_ATTACHMENT0, GL_COLOR_ATTACHMENT1};
+            glDrawBuffers(2, bufs);
             glGenTextures(1, &t.depth);
             glBindTexture(GL_TEXTURE_2D, t.depth);
             glTexImage2D(GL_TEXTURE_2D, 0, GL_DEPTH_COMPONENT24, w, h, 0, GL_DEPTH_COMPONENT, GL_FLOAT, nullptr);
@@ -492,6 +517,7 @@ private:
         if (t.fbo) glDeleteFramebuffers(1, &t.fbo);
         if (t.color) glDeleteTextures(1, &t.color);
         if (t.depth) glDeleteTextures(1, &t.depth);
+        if (t.color2) glDeleteTextures(1, &t.color2);
         t = RenderTarget();
     }
 
@@ -500,6 +526,8 @@ private:
     GLuint shadowFbo_ = 0, shadowTex_ = 0;
     int shadowRes_ = 0, staticCount_ = 0;
     RenderTarget hdr_, bloomA_, bloomB_, ssao_;
+    Mat4 prevVP_;
+    bool hasPrevVP_ = false;
     // ---- Photo-scanned model library ----
     struct SubMesh { int firstIndex = 0, indexCount = 0, layer = 0; bool cutout = false; };
     struct MeshEntry { std::vector<SubMesh> subs; int instFirst = 0, instCount = 0; };

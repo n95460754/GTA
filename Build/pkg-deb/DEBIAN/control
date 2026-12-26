@@ -1,10 +1,10 @@
 Package: nextgen-open-world
-Version: 0.5.0
+Version: 0.6.0
 Section: games
 Priority: optional
 Architecture: amd64
 Maintainer: Next Gen Open World project <noreply@example.invalid>
-Installed-Size: 25008
+Installed-Size: 25013
 Depends: libc6 (>= 2.34), libstdc++6 (>= 11), libgcc-s1, libsdl2-2.0-0 (>= 2.0.10), libgl1
 Homepage: https://github.com/n95460754/GTA
 Description: Original open-world action game set in the fictional coastal city of Solmar Bay

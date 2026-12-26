@@ -21,6 +21,8 @@ void Settings::applyProfile(QualityProfile p) {
     dynamicResolution = true;
     textures = true;
     ssao = p == QualityProfile::Ultra || p == QualityProfile::High || p == QualityProfile::Medium;
+    ssr = p == QualityProfile::Ultra || p == QualityProfile::High;
+    motionBlur = p == QualityProfile::Ultra ? 0.8f : p == QualityProfile::High ? 0.6f : 0.f;
     switch (p) {
         case QualityProfile::Ultra:
             meshDistance = 170.f;

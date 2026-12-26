@@ -39,7 +39,8 @@ void main(){
 static const char* kBoxFS = R"GLSL(
 #version 330 core
 in vec3 vWorld; in vec3 vNrm; in vec4 vCol; in vec3 vLocal; in vec3 vLocalN; in vec3 vScale; in vec2 vUV;
-out vec4 oColor;
+layout(location=0) out vec4 oColor;
+layout(location=1) out vec4 oMat;  // r = screen-space reflection strength (horizontal surfaces)
 uniform int uMeshMode;
 uniform sampler2DArray uMeshArr;
 uniform float uMeshLayer;
@@ -281,6 +282,10 @@ void main(){
     vec3 fogC = uFogColor + uSunColor * pow(max(dot(vd, uSunDir), 0.0), 8.0) * 0.12;
     col = mix(col, fogC, clamp(fog, 0.0, 1.0));
     oColor = vec4(col, 1.0);
+    float ssrMask = 0.0;
+    if (top && uMeshMode == 0 && (m == 8.0 || m == 6.0 || m == 7.0 || m == 10.0 || m == 12.0 || m == 9.0))
+        ssrMask = clamp((m == 8.0 ? 0.9 : uWet * 0.8) * (0.35 + fres * 1.3), 0.0, 1.0) * (1.0 - clamp(fog, 0.0, 1.0));
+    oMat = vec4(ssrMask, 0.0, 0.0, 1.0);
 }
 )GLSL";
 
@@ -318,7 +323,9 @@ void main(){
 
 static const char* kSkyFS = R"GLSL(
 #version 330 core
-in vec2 vUV; out vec4 oColor;
+in vec2 vUV;
+layout(location=0) out vec4 oColor;
+layout(location=1) out vec4 oMat;
 uniform mat4 uInvViewProj;
 uniform vec3 uSunDir, uSunColor, uSkyTop, uSkyHorizon, uMoonDir, uFogColor;
 uniform float uTime, uNight, uCloud, uLightning;
@@ -357,6 +364,7 @@ void main(){
     }
     c += vec3(0.7,0.75,1.0) * uLightning * 1.5;
     oColor = vec4(c, 1.0);
+    oMat = vec4(0.0);
 }
 )GLSL";
 
@@ -433,11 +441,74 @@ uniform float uSunVis;
 uniform vec3 uSunCol;
 uniform sampler2D uAO;
 uniform int uAOOn;
+uniform sampler2D uMat;
+uniform int uSSROn;
+uniform mat4 uProj, uInvProj, uView, uInvVP, uPrevVP;
+uniform float uMotionBlur, uDofFocus;
+vec3 viewPosAt(vec2 uv){ float d = texture(uDepth, uv).r*2.0-1.0; vec4 p = uInvProj*vec4(uv*2.0-1.0, d, 1.0); return p.xyz/p.w; }
+// Screen-space reflections for horizontal surfaces (roads, sidewalks, water): march the reflected
+// view ray through the depth buffer and pick up the scene colour where it hits.
+vec3 ssr(vec2 uv) {
+    vec3 P = viewPosAt(uv);
+    vec3 V = normalize(P);
+    vec3 N = normalize(mat3(uView) * vec3(sin(P.x*2.7 + uTime*1.7)*0.012, 1.0, cos(P.y*3.1 + uTime*1.3)*0.012));
+    vec3 R = reflect(V, N);
+    float stepLen = 0.35 + (-P.z) * 0.015;
+    vec3 Q = P + R * stepLen;
+    for (int i = 0; i < 48; i++) {
+        vec4 c = uProj * vec4(Q, 1.0);
+        if (c.w <= 0.0) break;
+        vec2 suv = c.xy / c.w * 0.5 + 0.5;
+        if (suv.x < 0.0 || suv.x > 1.0 || suv.y < 0.0 || suv.y > 1.0) break;
+        float rawD = texture(uDepth, suv).r;
+        float sz = viewPosAt(suv).z;
+        float diff = sz - Q.z;
+        if (diff > 0.0 && diff < stepLen * 3.0 && rawD < 0.99999) {
+            vec2 e = min(suv, 1.0 - suv);
+            float edge = smoothstep(0.0, 0.1, min(e.x, e.y));
+            return texture(uScene, suv).rgb * edge * (1.0 - float(i) / 48.0);
+        }
+        Q += R * stepLen;
+        stepLen *= 1.07;
+    }
+    return vec3(0.0);
+}
 vec3 aces(vec3 x){ return clamp((x*(2.51*x+0.03))/(x*(2.43*x+0.59)+0.14), 0.0, 1.0); }
 void main(){
     vec2 q0 = vUV - 0.5;
     float ca = dot(q0, q0) * 0.006;
     vec3 c = vec3(texture(uScene, vUV + q0*ca).r, texture(uScene, vUV).g, texture(uScene, vUV - q0*ca).b);
+    if (uSSROn == 1) {
+        float mask = texture(uMat, vUV).r;
+        if (mask > 0.02) c += ssr(vUV) * mask;
+    }
+    if (uDofFocus > 0.0) {  // cinematic depth of field: blur by circle of confusion
+        float z = -viewPosAt(vUV).z;
+        float coc = clamp(abs(z - uDofFocus) / max(z, 1.0) * 2.2, 0.0, 1.0);
+        if (coc > 0.05) {
+            vec2 ts = 1.0 / vec2(textureSize(uScene, 0));
+            vec3 acc = c; float wsum = 1.0;
+            for (int i = 0; i < 12; i++) {
+                float a = float(i) * 2.39996; float r = sqrt(float(i) + 0.5) / 3.5;
+                vec2 o = vec2(cos(a), sin(a)) * r * coc * 9.0 * ts;
+                acc += texture(uScene, vUV + o).rgb; wsum += 1.0;
+            }
+            c = acc / wsum;
+        }
+    }
+    if (uMotionBlur > 0.0) {  // camera motion blur from depth + previous frame's view-projection
+        float d = texture(uDepth, vUV).r;
+        vec4 wp = uInvVP * vec4(vUV*2.0-1.0, d*2.0-1.0, 1.0); wp /= wp.w;
+        vec4 pp = uPrevVP * wp;
+        vec2 vel = (vUV - (pp.xy / pp.w * 0.5 + 0.5)) * uMotionBlur;
+        float vl = length(vel);
+        if (vl > 0.04) vel *= 0.04 / vl;
+        if (vl > 0.0008) {
+            vec3 acc = c;
+            for (int i = 1; i < 8; i++) acc += texture(uScene, vUV - vel * (float(i) / 7.0)).rgb;
+            c = acc / 8.0;
+        }
+    }
     if (uAOOn == 1) {
         vec2 ts = 1.0 / vec2(textureSize(uAO, 0));
         float ao = texture(uAO, vUV).r * 0.4;

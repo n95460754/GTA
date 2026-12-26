@@ -6,15 +6,15 @@
 
 <a href="https://github.com/n95460754/GTA/releases/latest"><img src="Documentation/media/btn-windows.svg" alt="Download for Windows (64-bit)" width="230"></a>
 <a href="https://github.com/n95460754/GTA/releases/latest"><img src="Documentation/media/btn-windows32.svg" alt="Download for Windows (32-bit)" width="230"></a>
-<a href="BUILDING.md"><img src="Documentation/media/btn-linux.svg" alt="Build on Linux" width="230"></a>
+<a href="https://github.com/n95460754/GTA/releases/latest"><img src="Documentation/media/btn-linux.svg" alt="Linux: .deb and Arch packages" width="230"></a>
 
-![version](https://img.shields.io/badge/version-0.5.0-ee3f7c?style=flat-square&labelColor=160a2e)
+![version](https://img.shields.io/badge/version-0.6.0-ee3f7c?style=flat-square&labelColor=160a2e)
 ![platforms](https://img.shields.io/badge/platforms-Windows%20%7C%20Linux-7c3fd6?style=flat-square&labelColor=160a2e)
 ![engine](https://img.shields.io/badge/engine-custom%20C%2B%2B17-f58a2e?style=flat-square&labelColor=160a2e)
 ![graphics](https://img.shields.io/badge/graphics-OpenGL%203.3%20%2B%201.1-5fb3ff?style=flat-square&labelColor=160a2e)
 ![tests](https://img.shields.io/badge/tests-488%20checks%20%2B%20gameplay%20self--test-3fd67c?style=flat-square&labelColor=160a2e)
 
-<img src="Documentation/screenshots/03_ocean_strip_night.jpg" alt="Driving down the Ocean Strip at night under neon signs and palm trees" width="860">
+<img src="Documentation/screenshots/17_rain_reflections_chase.jpg" alt="Driving down the Ocean Strip at night under neon signs and palm trees" width="860">
 
 [What's inside](#whats-inside) · [Download & play](#download--play) · [Controls](#controls) · [Story](#story) · [Graphics](#graphics) · [Platforms](#platforms) · [For developers](#for-developers)
 
@@ -77,11 +77,17 @@ OpenGL 1.1. Saves go to `%APPDATA%\NextGenOpenWorld\SolmarBay\`.
 
 ### Linux
 
-```bash
-sudo apt install build-essential cmake ninja-build libsdl2-dev libgl1-mesa-dev
-./Build/build_linux.sh
-./Build/linux/NextGenOpenWorld
-```
+Download the package for your distribution from **[Releases](https://github.com/n95460754/GTA/releases/latest)**:
+
+| Distribution | File | Install |
+|---|---|---|
+| Ubuntu 22.04+, Debian 12+, Linux Mint 21+, Pop!_OS, Zorin | `nextgen-open-world_0.6.0_amd64.deb` | Double-click it, or `sudo apt install ./nextgen-open-world_0.6.0_amd64.deb` |
+| Arch Linux, Manjaro, EndeavourOS, CachyOS | `nextgen-open-world-0.6.0-1-x86_64.pkg.tar.zst` | `sudo pacman -U nextgen-open-world-0.6.0-1-x86_64.pkg.tar.zst` |
+
+Then start **Next Gen Open World** from your app menu, or run `nextgen-open-world`. Old PCs can use the
+"Play with legacy graphics" entry in the right-click menu of the app icon.
+
+Arch users who prefer to build from source can run `makepkg -si` in [`packaging/arch`](packaging/arch).
 
 <a id="controls"></a>
 ## Controls
@@ -152,6 +158,8 @@ The modern renderer (OpenGL 3.3) uses:
   grass, stucco, plaster, brick, concrete, metal, bark and roof tiles, each with color, normal and
   roughness maps
 - **SSAO** (screen-space ambient occlusion) for contact shadows in corners and under cars
+- **Screen-space reflections**: buildings, neon and headlights reflect in wet streets and the ocean
+- **Camera motion blur** at speed, and **depth of field** in the cinematic camera
 
 - HDR lighting with a cinematic color grade
 - Sun shadows
