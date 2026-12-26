@@ -47,7 +47,7 @@ struct Ped {
 };
 
 // Builds the humanoid. pose: 0 standing/walking, 1 dead (lying), 2 swimming, 3 seated (driving),
-// 4 cowering, 5 aiming a pistol.
+// 4 cowering, 5 aiming a pistol, 6 skydiving.
 void buildHumanoid(const Vec3& feet, float yaw, const Outfit& o, float anim, float moveAmount, int pose,
                    std::vector<BoxInstance>& out, bool umbrella = false, float scale = 1.f);
 Outfit randomOutfit(PedType t, Rng& rng);

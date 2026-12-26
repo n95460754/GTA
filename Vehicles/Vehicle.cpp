@@ -21,6 +21,8 @@ static const VehicleSpec kSpecs[] = {
     {"MOTORCYCLE",   VehicleKind::Bike, 2.1f, 0.8f, 1.2f, 220, 10.f, 62.f, 10.f, 0.6f, 15.f, 1.4f},
     {"SPEEDBOAT",    VehicleKind::Boat, 7.0f, 2.6f, 1.6f, 1800, 7.0f, 34.f, 2.2f, 0.5f, 4.f, 4.0f},
     {"HELICOPTER",   VehicleKind::Heli, 9.0f, 2.4f, 3.0f, 2400, 9.0f, 55.f, 1.5f, 1.0f, 6.f, 4.0f},
+    {"CONVERTIBLE",  VehicleKind::Car,  5.0f, 2.0f, 1.25f, 1700, 8.5f, 56.f, 6.5f, 0.55f, 13.f, 3.0f},
+    {"ARMORED TRUCK", VehicleKind::Car, 6.2f, 2.4f, 2.7f, 6500, 4.0f, 34.f, 5.5f, 0.48f, 10.f, 3.8f},
 };
 static_assert(sizeof(kSpecs) / sizeof(kSpecs[0]) == (size_t)VehicleClass::Count, "spec table size");
 
@@ -177,6 +179,7 @@ void stepVehiclePhysics(Vehicle& v, World& w, float dt) {
 
     float lvl;
     bool inWater = w.city.isWater(v.pos.x, v.pos.z, &lvl) && !w.city.onBridge(v.pos.x, v.pos.z);
+    if (inWater && lvl > -0.1f) { inWater = false; v.vel = v.vel * std::exp(-dt * 1.2f); }  // marsh ponds: bog down, don't sink
     if (inWater) {
         v.sinking = true;
         v.vel = v.vel * std::exp(-dt * 2.5f);
@@ -350,7 +353,8 @@ void buildVehicleVisual(const Vehicle& v, std::vector<BoxInstance>& out, bool in
     float clearance = 0.32f;
     float lowH = H * 0.45f;
     float cabLen = L * 0.5f, cabOff = -L * 0.05f;
-    bool boxy = v.cls == VehicleClass::Van || v.cls == VehicleClass::Truck || v.cls == VehicleClass::Bus || v.cls == VehicleClass::Ambulance;
+    bool boxy = v.cls == VehicleClass::Van || v.cls == VehicleClass::Truck || v.cls == VehicleClass::Bus || v.cls == VehicleClass::Ambulance || v.cls == VehicleClass::Armored;
+    bool convertible = v.cls == VehicleClass::Convertible;
     if (v.cls == VehicleClass::Sports) { cabLen = L * 0.38f; cabOff = -L * 0.08f; }
     if (v.cls == VehicleClass::Pickup) { cabLen = L * 0.32f; cabOff = L * 0.08f; }
     float frontDent = v.dent[0] * 0.5f, rearDent = v.dent[1] * 0.4f;
@@ -386,13 +390,40 @@ void buildVehicleVisual(const Vehicle& v, std::vector<BoxInstance>& out, bool in
         float zoff = -(L - bodyLen) * 0.5f;
         Vec3 bc = v.cls == VehicleClass::Bus ? Vec3(0.95f, 0.75f, 0.15f) : body;
         if (v.cls == VehicleClass::Ambulance) bc = Vec3(0.95f, 0.95f, 0.95f);
+        if (v.cls == VehicleClass::Armored) bc = v.destroyed ? body : Vec3(0.32f, 0.36f, 0.34f);
         b.box(Vec3(0, clearance + lowH + (H - lowH - clearance) * 0.5f, zoff), Vec3(W, H - lowH - clearance, bodyLen), P(bc));
         b.box(Vec3(0, clearance + lowH + (H - lowH - clearance) * 0.55f, zoff + bodyLen * 0.5f + 0.02f), Vec3(W * 0.9f, (H - lowH) * 0.4f, 0.06f), glass);
         b.box(Vec3(W * 0.5f + 0.01f, clearance + lowH + (H - lowH) * 0.55f, zoff), Vec3(0.04f, (H - lowH) * 0.3f, bodyLen * 0.85f), glass);
         b.box(Vec3(-W * 0.5f - 0.01f, clearance + lowH + (H - lowH) * 0.55f, zoff), Vec3(0.04f, (H - lowH) * 0.3f, bodyLen * 0.85f), glass);
         b.box(Vec3(0, H + 0.02f, zoff), Vec3(W * 0.96f, 0.06f, bodyLen * 0.97f), P(bc * 0.85f));
         if (v.cls == VehicleClass::Ambulance) b.box(Vec3(0, clearance + lowH + 0.3f, zoff), Vec3(W * 1.01f, 0.3f, bodyLen * 0.98f), P(Vec3(0.85f, 0.1f, 0.1f)));
+        if (v.cls == VehicleClass::Armored) {
+            b.box(Vec3(0, clearance + lowH + 0.45f, zoff), Vec3(W * 1.01f, 0.18f, bodyLen * 0.98f), P(Vec3(0.75f, 0.62f, 0.15f)));
+            float rz = zoff - bodyLen * 0.5f - 0.03f;
+            float open = v.looted ? 1.f : 0.f;
+            for (int sd = -1; sd <= 1; sd += 2)  // rear vault doors swing open when looted
+                b.box(Vec3(sd * (W * 0.25f + open * W * 0.3f), clearance + lowH + 0.6f, rz - open * W * 0.22f), Vec3(W * 0.48f, H - lowH - 0.5f, 0.06f), P(bc * 0.8f, MAT_METAL), Mat3::rotY(open * sd * 1.3f));
+            b.box(Vec3(0, H + 0.08f, zoff + bodyLen * 0.3f), Vec3(0.4f, 0.12f, 0.4f), P(Vec3(2.5f, 1.6f, 0.2f), MAT_EMISSIVE));
+        }
         for (int sd = -1; sd <= 1; sd += 2) b.box(Vec3(sd * (W * 0.5f + 0.12f), clearance + lowH + 0.5f, zoff + bodyLen * 0.5f - 0.2f), Vec3(0.1f, 0.3f, 0.08f), P(dark, MAT_STD));
+    } else if (convertible) {
+        float baseY = clearance + lowH;
+        float cabF = cabOff + cabLen * 0.5f;
+        auto slab = [&](float z1, float y1, float z2, float y2, float width, float thick, const Vec4& c) {
+            float dz = z2 - z1, dy = y2 - y1, len = std::sqrt(dz * dz + dy * dy);
+            b.box(Vec3(0, (y1 + y2) * 0.5f, (z1 + z2) * 0.5f), Vec3(width, thick, len), c, Mat3::rotX(std::atan2(-dy, dz)));
+        };
+        slab(cabF, baseY, cabF - 0.35f, baseY + 0.45f, W * 0.82f, 0.04f, glass);  // short raked windscreen
+        Vec4 leather = P(Vec3(0.55f, 0.32f, 0.2f), MAT_STD);
+        b.box(Vec3(0, baseY - 0.12f, cabOff), Vec3(W * 0.84f, 0.05f, cabLen * 0.95f), P(Vec3(0.08f, 0.07f, 0.07f), MAT_STD));  // open tub
+        for (int row = 0; row < 2; row++)
+            for (int sd = -1; sd <= 1; sd += 2) {
+                float z = cabOff + (row == 0 ? 0.05f : -0.75f);
+                b.box(Vec3(sd * W * 0.22f, baseY + 0.02f, z), Vec3(0.55f, 0.2f, 0.55f), leather);
+                b.box(Vec3(sd * W * 0.22f, baseY + 0.3f, z - 0.3f), Vec3(0.55f, 0.6f, 0.12f), leather);
+            }
+        b.box(Vec3(0, baseY + 0.05f, cabOff - cabLen * 0.55f), Vec3(W * 0.86f, 0.18f, 0.5f), P(Vec3(0.12f, 0.1f, 0.1f), MAT_STD));  // folded top
+        b.box(Vec3(0, baseY - 0.05f, cabF - 0.2f), Vec3(W * 0.84f, 0.2f, 0.25f), P(Vec3(0.06f, 0.06f, 0.06f), MAT_STD));      // dash
     } else {
         float baseY = clearance + lowH, topY = H;
         float cabF = cabOff + cabLen * 0.5f, cabB = cabOff - cabLen * 0.5f;

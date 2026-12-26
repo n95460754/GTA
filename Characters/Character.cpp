@@ -7,9 +7,10 @@ static Vec4 col(const Vec3& c, int mat = MAT_STD) { return Vec4(c.x, c.y, c.z, m
 void buildHumanoid(const Vec3& feet, float yaw, const Outfit& o, float anim, float move, int pose, std::vector<BoxInstance>& out,
                    bool umbrella, float s) {
     Mat3 R = Mat3::rotY(yaw);
-    if (pose == 1) {  // lying on the ground
-        Mat3 L = R * Mat3::rotX(-PI * 0.5f);
-        auto P = [&](const Vec3& local) { return feet + L * (local * s) + Vec3(0, 0.15f, 0); };
+    if (pose == 1 || pose == 6) {  // 1: lying on the ground (face up), 6: skydiving (face down, limbs spread)
+        Mat3 L = R * Mat3::rotX(pose == 6 ? PI * 0.5f : -PI * 0.5f);
+        Vec3 off = pose == 6 ? Vec3(0, 1.0f, 0) : Vec3(0, 0.15f, 0);
+        auto P = [&](const Vec3& local) { return feet + L * (local * s) + off; };
         out.push_back(makeBoxR(L, P(Vec3(-0.1f, 0.45f, 0)), Vec3(0.16f, 0.9f, 0.18f) * s, col(o.pants)));
         out.push_back(makeBoxR(L, P(Vec3(0.12f, 0.45f, 0)), Vec3(0.16f, 0.9f, 0.18f) * s, col(o.pants)));
         out.push_back(makeBoxR(L, P(Vec3(0, 1.2f, 0)), Vec3(0.46f, 0.62f, 0.24f) * s, col(o.shirt)));

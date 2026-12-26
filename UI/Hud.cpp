@@ -220,6 +220,14 @@ void Hud::draw(World& w, UI2D& ui, const HudContext& ctx) {
         return;
     }
 
+    if (w.cinematic && ctx.screen == Screen::Playing) {  // letterboxed film mode: no HUD clutter
+        float bar = H * 0.11f;
+        ui.rect(0, 0, W, bar, Vec4(0, 0, 0, 1)); ui.rect(0, H - bar, W, bar, Vec4(0, 0, 0, 1));
+        if (w.subtitleTimer > 0 && !w.subtitle.empty()) ui.text(W * 0.5f, H - bar + 10 * s, w.subtitle, s * 2, kWhite, 1);
+        if (w.bigTextTimer > 0) ui.text(W * 0.5f, H * 0.4f, w.bigText, s * 5, Vec4(w.bigTextColor.x, w.bigTextColor.y, w.bigTextColor.z, clampf(w.bigTextTimer, 0, 1)), 1);
+        ui.text(W - 12 * s, H - bar * 0.5f - 3 * s, prompt("C: EXIT CINEMATIC", ctx.gamepad), s, Vec4(1, 1, 1, 0.4f), 2);
+        return;
+    }
     if (ctx.screen != Screen::Map) drawWorldText(w, ui, ctx, s);
 
     // ---- Minimap & bars ----
@@ -317,6 +325,31 @@ void Hud::draw(World& w, UI2D& ui, const HudContext& ctx) {
         ui.text(W * 0.5f, H * 0.62f - 12 * s, "BEING ARRESTED - RUN!", s * 1.5f, kWhite, 1);
     }
 
+    // Social feed (top right, under the weapon line).
+    {
+        float fy = 100 * s;
+        for (const FeedPost& fpst : w.feed) {
+            float a = clampf(fpst.timer, 0, 1);
+            float tw = std::max(UI2D::textWidth(fpst.text, s * 1.2f), UI2D::textWidth(fpst.handle, s * 1.2f));
+            float x = W - 16 * s - tw - 10 * s;
+            ui.rect(x, fy, tw + 10 * s, 24 * s, Vec4(0.06f, 0.02f, 0.12f, 0.6f * a));
+            ui.rect(x, fy, 2 * s, 24 * s, Vec4(1, 0.35f, 0.7f, a));
+            ui.text(x + 6 * s, fy + 3 * s, fpst.handle, s * 1.2f, Vec4(1, 0.45f, 0.8f, a));
+            ui.text(x + 6 * s, fy + 13 * s, fpst.text, s * 1.2f, Vec4(1, 1, 1, a));
+            fy += 28 * s;
+        }
+    }
+    if (w.player.robProgress > 0.05f) {
+        ui.rect(W * 0.5f - 60 * s, H * 0.58f, 120 * s, 6 * s, Vec4(0, 0, 0, 0.6f));
+        ui.rect(W * 0.5f - 60 * s, H * 0.58f, 120 * s * clampf(w.player.robProgress / 4.f, 0, 1), 6 * s, Vec4(0.4f, 1.f, 0.5f, 0.95f));
+    }
+    if (w.player.vehicle < 0 && (w.player.freefall || w.player.parachute)) {
+        float alt = w.player.pos.y - w.city.groundHeight(w.player.pos.x, w.player.pos.z);
+        std::snprintf(buf, sizeof(buf), "ALT %dM", (int)alt);
+        ui.text(W * 0.5f, H * 0.2f, buf, s * 3, kWhite, 1);
+        if (w.player.freefall) ui.text(W * 0.5f, H * 0.2f + 26 * s, ctx.gamepad ? "PRESS [A] TO OPEN PARACHUTE" : "PRESS SPACE TO OPEN PARACHUTE", s * 2, alt < 60.f && std::fmod(w.time, 0.4f) < 0.2f ? kRed : kGold, 1);
+    }
+
     // Crosshair on foot.
     if (w.player.vehicle < 0 && w.player.life == LifeState::Alive && ctx.screen == Screen::Playing) {
         float cx = W * 0.5f, cy = H * 0.5f;
@@ -375,6 +408,8 @@ void Hud::draw(World& w, UI2D& ui, const HudContext& ctx) {
             "SPACE HANDBRAKE  Q HORN     ",
             "HELI: SPACE UP, CTRL DOWN   ",
             "V CAMERA (1ST/3RD PERSON)   R3",
+            "C CINEMATIC CAMERA          DPAD UP",
+            "SPACE PARACHUTE (FREEFALL)  A",
             "R RADIO STATION             DPAD RIGHT",
             "T TAXI JOB (IN A TAXI)      DPAD LEFT",
             "MENUS: ARROWS/ENTER/ESC     STICK/DPAD, A, B",

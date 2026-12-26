@@ -186,7 +186,7 @@ void main(){
             tile = layer == 6 ? 2.5 : 3.5; strength = 0.9;
         }
         else if (m == 14.0) { layer = 7; tile = 1.2; }
-        else if (m == 13.0) { layer = 8; tile = 2.0; strength = 0.7; }
+        else if (m == 13.0 && max(vScale.x, max(vScale.y, vScale.z)) > 3.0) { layer = 8; tile = 2.0; strength = 0.7; }
         else if (m == 15.0) { layer = 11; tile = 2.0; }
         if (layer >= 0) {
             vec2 uv;

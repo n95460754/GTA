@@ -14,7 +14,7 @@ namespace tw {
 struct Controls {
     float moveX = 0, moveY = 0, lookX = 0, lookY = 0;
     float padLookX = 0, padLookY = 0;  // right stick after deadzone + response curve (-1..1)
-    bool gamepad = false, back = false;
+    bool gamepad = false, back = false, cinematic = false;
     float throttle = 0, brake = 0, steer = 0, lift = 0;
     bool sprint = false, jump = false, enterExit = false, interact = false, fire = false, firePressed = false, aim = false;
     bool handbrake = false, horn = false, camToggle = false, radio = false, map = false, pause = false, taxi = false;
@@ -36,6 +36,7 @@ struct LaunchOptions {
     bool fullscreen = false;
     uint32_t seed = 1337;
     bool skipTitle = false;
+    bool noTextures = false;
 };
 
 class Game {

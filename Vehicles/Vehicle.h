@@ -10,7 +10,8 @@ namespace tw {
 struct World;
 
 enum class VehicleClass : uint8_t {
-    Compact, Sedan, Sports, Muscle, SUV, Pickup, Van, Truck, Bus, Taxi, Police, Ambulance, Motorcycle, Boat, Helicopter, Count
+    Compact, Sedan, Sports, Muscle, SUV, Pickup, Van, Truck, Bus, Taxi, Police, Ambulance, Motorcycle, Boat, Helicopter,
+    Convertible, Armored, Count
 };
 enum class VehicleKind : uint8_t { Car, Bike, Boat, Heli };
 
@@ -67,6 +68,7 @@ struct Vehicle {
     int aiMode = 0;
     Vec3 aiTarget;
     bool braking = false;
+    bool looted = false;  // armored truck already broken open
 
     const VehicleSpec& spec() const { return vehicleSpec(cls); }
     Vec3 forward() const { return forwardFromYaw(yaw); }

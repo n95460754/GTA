@@ -28,6 +28,7 @@ VehicleClass pickTrafficClass(District d, Rng& rng, float hour) {
             if (r < 0.28f) return VehicleClass::Sports;
             if (r < 0.38f) return VehicleClass::Muscle;
             if (r < 0.46f) return VehicleClass::Motorcycle;
+            if (r < 0.58f) return VehicleClass::Convertible;
             break;
         case District::Port: case District::Industrial:
             if (r < 0.3f) return VehicleClass::Truck;
@@ -225,6 +226,8 @@ void updateTraffic(World& w, float dt) {
         if (w.city.onBridge(pos.x, pos.z) == false && w.city.isWater(pos.x, pos.z)) continue;
         District dist = w.city.districtAt(pos.x, pos.z);
         VehicleClass cls = pickTrafficClass(dist, w.rng, w.env.hours);
+        // Cash-in-transit trucks run between banks during business hours.
+        if ((dist == District::Downtown || dist == District::OceanStrip) && w.env.hours > 8 && w.env.hours < 18 && w.rng.chance(0.03f)) cls = VehicleClass::Armored;
         int id = w.spawnVehicle(cls, pos, yawFromDir(dir), Driver::Traffic);
         if (id < 0) break;
         Vehicle& v = w.vehicles[id];

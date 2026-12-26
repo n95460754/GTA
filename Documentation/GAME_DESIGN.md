@@ -34,3 +34,18 @@ the port is busier.
   Stars at heat 1/3/6/10/16. Evade by breaking line of sight until the search times out (8 s + 5 s per star).
 - **Consequences:** a hospital bill when you go down; legal fees and confiscated weapons when arrested.
 - **Time:** one in-game minute per real second (24-minute day). Weather rolls every 4–10 game hours.
+
+## Open-world activities (v0.4)
+Genre ideas we implemented in our own way: shop hold-ups, armored-truck heists, skydiving, wildlife, a
+city social feed and a cinematic camera.
+
+- **Shop hold-ups:** aim at a clerk for 4 seconds and they drop $150–600. The clerk reports it (heat 3.5),
+  and the shop can't be robbed again for 5 minutes.
+- **Cash-in-transit trucks:** they appear downtown and on the Strip between 8:00 and 18:00. Below 52%
+  health the vault doors open and 3 bags of $400–900 fall out (heat 4).
+- **Skydiving:** above 18 m you are in free-fall; open the chute with Space or A. Landing without a chute
+  from that height kills you.
+- **Wildlife:** seagulls and pigeons flock and scatter at gunfire. Alligators guard marsh ponds and bite.
+  Marsh ponds are shallow, so you wade through them and cars get bogged down.
+- **Solmar Feed:** posts react to 3+ star chases, robberies, heists, parachute landings and property
+  purchases.

@@ -44,6 +44,9 @@ void Game::initWorld(uint32_t seed, int detail) {
     w.env.hours = 9.5f;
     w.env.setWeather(Weather::Clear, true);
     spotState_.assign(w.city.parking.size(), 0);
+    w.poiCooldown.assign(w.city.pois.size(), 0.f);
+    w.animals.reserve(160);
+    w.pickups.reserve(64);
     w.camPos = w.player.pos + Vec3(0, 3, -5);
 }
 
@@ -96,6 +99,7 @@ Controls Game::mapControls(const InputState& in, float& stickLatch) {
     c.menuUp = c.menuUp || up;
     c.menuDown = c.menuDown || down;
     c.back = in.wasPressed(Key::Escape) || in.padWasPressed(PadButton::B);
+    c.cinematic = in.wasPressed(Key::C) || in.padWasPressed(PadButton::DUp);
     if (in.padWasPressed(PadButton::DLeft)) c.taxi = true;
     c.menuSelect = in.wasPressed(Key::Enter) || in.wasPressed(Key::Space) || in.wasPressed(Key::E) || in.padWasPressed(PadButton::A);
     return c;
@@ -112,10 +116,13 @@ void Game::updatePlayerOnFoot(float dt, const Controls& c) {
     if (wl > 1.f) wish = wish / wl;
     float lvl;
     bool water = !p.inPenthouse && w.city.isWater(p.pos.x, p.pos.z, &lvl) && p.pos.y < lvl + 0.5f;
+    bool wading = water && lvl > -0.1f;  // shallow marsh ponds: wade, don't swim
+    if (wading) water = false;
     p.swimming = water;
     bool sprint = c.sprint && p.stamina > 0.05f && wl > 0.1f && !water;
     p.sprinting = sprint;
     float spd = water ? 2.0f : p.aiming ? 2.2f : sprint ? 7.0f : 4.2f;
+    if (wading) spd *= 0.55f;
     if (sprint) p.stamina = std::max(0.f, p.stamina - dt * 0.12f);
     else p.stamina = std::min(1.f, p.stamina + dt * 0.2f);
     Vec3 desired = wish * spd;
@@ -133,15 +140,40 @@ void Game::updatePlayerOnFoot(float dt, const Controls& c) {
         p.vel.y = 0;
         p.onGround = false;
     } else {
-        p.vel.y -= 22.f * dt;
-        if (p.onGround && c.jump) { p.vel.y = 6.f; p.onGround = false; }
+        float hAbove = p.pos.y - (p.inPenthouse ? w.city.penthouse.floorY : w.city.groundHeight(p.pos.x, p.pos.z));
+        if (!p.onGround && hAbove > 18.f && !p.parachute) p.freefall = true;
+        if (p.freefall && !p.parachute && c.jump) {
+            p.parachute = true; p.freefall = false;
+            w.sound(SoundType::Door, p.pos, 1.f);
+        }
+        if (p.parachute) {
+            p.vel.y = approach(p.vel.y, -4.5f, 30.f * dt);
+            Vec3 f = forwardFromYaw(p.yaw);
+            float sp = 6.f + 4.f * std::min(1.f, wl);
+            float kk = 1.f - std::exp(-dt * 1.5f);
+            p.vel.x = lerpf(p.vel.x, f.x * sp, kk);
+            p.vel.z = lerpf(p.vel.z, f.z * sp, kk);
+        } else {
+            p.vel.y = std::max(p.vel.y - 22.f * dt, -55.f);
+            if (p.freefall) {  // skydiving: steer with the stick/keys
+                float kk = 1.f - std::exp(-dt * 1.2f);
+                p.vel.x = lerpf(p.vel.x, wish.x * 14.f, kk);
+                p.vel.z = lerpf(p.vel.z, wish.z * 14.f, kk);
+            }
+            if (p.onGround && c.jump) { p.vel.y = 6.f; p.onGround = false; }
+        }
     }
+    if (water && (p.freefall || p.parachute)) { p.freefall = p.parachute = false; w.sound(SoundType::Splash, p.pos, 1.f); }
     p.pos += p.vel * dt;
     if (!water) {
         float cityGround = p.inPenthouse ? -1000.f : w.city.groundHeight(p.pos.x, p.pos.z);
         float ground = w.col.supportHeight(p.pos.x, p.pos.z, 0.3f, p.pos.y + 0.55f, cityGround);
         if (p.pos.y <= ground) {
             if (p.vel.y < -15.f) { p.health -= (-p.vel.y - 15.f) * 6.f; w.sound(SoundType::Crash, p.pos, 0.4f); }
+            if (p.parachute) {
+                w.post("@skyline_spotter", std::string("Somebody just parachuted into ") + districtName(w.city.districtAt(p.pos.x, p.pos.z)) + "!");
+            }
+            p.freefall = p.parachute = false;
             p.pos.y = ground; p.vel.y = 0; p.onGround = true;
         } else p.onGround = p.pos.y - ground < 0.08f;
         if (p.pos.y < -30.f) p.health = 0;
@@ -301,6 +333,22 @@ void Game::shoot() {
             if (raySphere(cs[k] + Vec3(0, v.spec().height * 0.5f, 0), rad, t) && t < best) { best = t; hitVeh = (int)i; hitPed = -1; }
         }
     }
+    int hitAnimal = -1;
+    for (size_t i = 0; i < w.animals.size(); i++) {
+        const Animal& a = w.animals[i];
+        if (!a.active || a.health <= 0) continue;
+        float t;
+        bool gator = a.type == AnimalType::Alligator;
+        if (raySphere(a.pos + Vec3(0, gator ? 0.3f : 0.f, 0), gator ? 0.8f : 0.4f, t) && t < best) { best = t; hitAnimal = (int)i; hitPed = -1; hitVeh = -1; }
+    }
+    if (hitAnimal >= 0) {
+        Animal& a = w.animals[hitAnimal];
+        a.health -= 60.f;
+        if (a.type != AnimalType::Alligator) {
+            for (int i = 0; i < 8; i++) w.emit(a.pos, Vec3(w.rng.range(-2, 2), w.rng.range(-1, 2), w.rng.range(-2, 2)), Vec3(0.9f, 0.9f, 0.9f), 1.2f, 0.06f, false, 2.f);
+            a.active = false;
+        }
+    }
     Vec3 impact = o + d * best;
     w.sound(SoundType::Gunshot, hand, 1.f);
     w.emit(hand, d * 3.f, Vec3(5.f, 3.8f, 1.5f), 0.05f, 0.22f, true);
@@ -391,6 +439,32 @@ void Game::interactions(const Controls& c) {
         }
         return;
     }
+    // Hold-ups: keep aiming at a shop clerk until they empty the register.
+    bool robbing = false;
+    for (size_t k = 0; k < w.city.pois.size(); k++) {
+        const POI& poi = w.city.pois[k];
+        bool shop = poi.type == POIType::ClothingStore || poi.type == POIType::Restaurant || poi.type == POIType::Diner || poi.type == POIType::GunShop || poi.type == POIType::GasStation;
+        if (!shop || distXZ(p.pos, poi.pos) > 8.f) continue;
+        Ped* clerk = nullptr;
+        for (Ped& pd : w.peds) if (pd.active && pd.alive() && pd.type == PedType::Shopkeeper && pd.partner == -100 - (int)k) clerk = &pd;
+        if (!clerk || w.poiCooldown[k] > 0) continue;
+        if (!p.aiming || p.ammo <= 0) { if (distXZ(p.pos, poi.pos) < 5.f) prompt("AIM AT THE CLERK TO ROB THE REGISTER"); continue; }
+        Vec3 to = normalize(clerk->pos - p.pos);
+        if (dot(to, forwardFromYaw(p.camYaw)) < 0.85f) continue;
+        robbing = true;
+        clerk->state = PedState::Cower; clerk->stateTimer = 3.f;
+        p.robProgress += 1.f / 60.f;
+        prompt("KEEP AIMING... THE CLERK IS EMPTYING THE REGISTER");
+        if (p.robProgress >= 4.f) {
+            int cash = 150 + w.rng.irange(0, 450);
+            w.dropCash(clerk->pos + forwardFromYaw(clerk->yaw) * 0.8f + Vec3(0, 0.1f, 0), cash);
+            reportCrime(w, poi.pos, 3.5f, true, "ARMED ROBBERY");
+            w.post("@solmar_scanner", "Armed robbery reported at " + poi.name + ". Suspect still nearby.");
+            w.poiCooldown[k] = 300.f;
+            p.robProgress = 0;
+        }
+    }
+    if (!robbing) p.robProgress = std::max(0.f, p.robProgress - 2.f / 60.f);
     for (const POI& poi : w.city.pois) {
         if (distXZ(p.pos, poi.pos) > 2.4f || std::fabs(p.pos.y - poi.pos.y) > 3.f) continue;
         switch (poi.type) {
@@ -402,7 +476,7 @@ void Game::interactions(const Controls& c) {
                 if (!p.ownsPenthouse) {
                     prompt("PRESS E: BUY BAYVIEW TOWER PENTHOUSE $5,000");
                     if (E) {
-                        if (p.money >= 5000) { p.money -= 5000; p.ownsPenthouse = true; w.big("PROPERTY ACQUIRED", Vec3(0.4f, 1.f, 0.6f)); w.sound(SoundType::MissionPass, p.pos); }
+                        if (p.money >= 5000) { p.money -= 5000; p.ownsPenthouse = true; w.big("PROPERTY ACQUIRED", Vec3(0.4f, 1.f, 0.6f)); w.sound(SoundType::MissionPass, p.pos); w.post("@bayview_living", "The Bayview penthouse finally sold. Who is the new owner?"); }
                         else w.notify("YOU NEED $5,000");
                     }
                 } else {
@@ -536,6 +610,40 @@ void Game::updateSimulation(float dt, const Controls& c) {
     resolveVehicleCollisions(w);
     if (p.vehicle >= 0) p.pos = w.vehicles[p.vehicle].pos;
     updatePedestrians(w, dt);
+    updateWildlife(w, dt);
+    if (c.cinematic) { w.cinematic = !w.cinematic; w.notify(w.cinematic ? "CINEMATIC CAMERA ON" : "CINEMATIC CAMERA OFF", 1.5f); }
+    for (float& cd : w.poiCooldown) cd = std::max(0.f, cd - dt);
+    // Armored trucks break open once badly damaged and spill cash.
+    for (Vehicle& v : w.vehicles) {
+        if (!v.active || v.cls != VehicleClass::Armored || v.looted) continue;
+        if (v.health < 520.f || v.destroyed) {
+            v.looted = true;
+            if (w.playerVehicle() != &v) { v.driver = Driver::None; v.ctl = VehicleControls(); v.ctl.brake = 1; }
+            for (int i = 0; i < 3; i++)
+                w.dropCash(v.pos - v.forward() * (v.spec().length * 0.5f + 1.2f + i * 0.9f) + v.right() * w.rng.range(-1.f, 1.f), w.rng.irange(400, 900));
+            reportCrime(w, v.pos, 4.f, true, "ARMORED TRUCK HEIST");
+            w.post("@coralina_news", std::string("BREAKING: cash truck hit in ") + districtName(w.city.districtAt(v.pos.x, v.pos.z)) + ".");
+        }
+    }
+    for (Pickup& k : w.pickups) {
+        if (!k.active) continue;
+        k.life -= dt;
+        if (k.life <= 0) { k.active = false; continue; }
+        Vec3 pp2 = w.playerPos();
+        if (distXZ(k.pos, pp2) < (p.vehicle >= 0 ? 3.f : 1.5f) && std::fabs(k.pos.y - pp2.y) < 3.f && p.life == LifeState::Alive) {
+            w.addMoney(k.cash);
+            w.notify("PICKED UP $" + std::to_string(k.cash), 2.f);
+            w.sound(SoundType::Pickup, k.pos, 1.f);
+            k.active = false;
+        }
+    }
+    if (w.wanted.stars >= 3 && w.wanted.stars > w.peakStarsPosted) {
+        w.post("@solmar_scanner", std::string(w.wanted.stars >= 5 ? "Every unit in the city is chasing someone through " : "Police chase moving through ") + districtName(w.city.districtAt(w.playerPos().x, w.playerPos().z)) + "!");
+        w.peakStarsPosted = w.wanted.stars;
+    }
+    if (w.wanted.stars == 0) w.peakStarsPosted = 0;
+    for (FeedPost& fpst : w.feed) fpst.timer -= dt;
+    while (!w.feed.empty() && w.feed.front().timer <= 0) w.feed.pop_front();
     w.missions.update(w, dt, c.interact, c.taxi);
     for (Particle& pt : w.particles) {
         pt.life -= dt;
@@ -589,6 +697,29 @@ void Game::updateCamera(float dt, const Controls& c) {
         w.camPos = eye; w.camFwd = normalize(target - eye); gFov = 60.f;
         return;
     }
+    if (w.cinematic && p.life == LifeState::Alive) {
+        // Film-style shots that cut every 6 seconds (letterboxed in the HUD).
+        Vec3 base = w.playerPos();
+        Vec3 f = p.vehicle >= 0 ? w.vehicles[p.vehicle].forward() : forwardFromYaw(p.yaw);
+        Vec3 r = rightFromYaw(yawFromDir(f));
+        float L = p.vehicle >= 0 ? w.vehicles[p.vehicle].spec().length : 1.f;
+        int shot = (int)(w.time / 6.f) % 4;
+        float t = std::fmod(w.time, 6.f) / 6.f;
+        Vec3 look = base + Vec3(0, p.vehicle >= 0 ? 1.0f : 1.4f, 0);
+        switch (shot) {
+            case 0: eye = base + r * (L + 4.f) + f * lerpf(L, -L, t) + Vec3(0, 0.8f, 0); break;
+            case 1: eye = base + f * (L * 1.6f + 6.f) + r * 1.5f + Vec3(0, 0.5f, 0); break;
+            case 2: eye = base - f * (L + 10.f) + Vec3(0, 7.f + 3.f * t, 0); break;
+            default: eye = base - f * (L + 5.f) - r * 3.5f + Vec3(0, 1.3f, 0); break;
+        }
+        RayHit h;
+        Vec3 dir = eye - look;
+        float dl = length(dir);
+        if (w.col.raycast(look, dir, dl, h)) eye = look + normalize(dir) * std::max(1.0f, h.t - 0.3f);
+        w.camPos = eye; w.camFwd = normalize(look - eye);
+        gFov = lerpf(gFov, 42.f, 1.f - std::exp(-dt * 4.f));
+        return;
+    }
     if (p.vehicle >= 0) {
         Vehicle& v = w.vehicles[p.vehicle];
         const VehicleSpec& s = v.spec();
@@ -629,8 +760,8 @@ void Game::updateCamera(float dt, const Controls& c) {
             target = eye + dir;
             fov = 70.f;
         } else {
-            target = p.pos + Vec3(0, eyeH, 0);
-            float dist = p.aiming ? 2.3f : 4.6f;
+            target = p.pos + Vec3(0, eyeH + (p.parachute ? 3.f : 0.f), 0);
+            float dist = p.aiming ? 2.3f : p.parachute ? 11.f : p.freefall ? 6.f : 4.6f;
             Vec3 shoulder = rightFromYaw(p.camYaw) * (p.aiming ? 0.6f : 0.35f);
             target += shoulder;
             eye = target - dir * dist;
@@ -639,6 +770,7 @@ void Game::updateCamera(float dt, const Controls& c) {
             if (p.aiming) fov = 52.f;
         }
     }
+    if (!p.inPenthouse) eye.y = std::max(eye.y, w.city.groundHeight(eye.x, eye.z) + 0.35f);  // never below terrain
     w.camPos = eye;
     w.camFwd = normalize(target - eye);
     gFov = lerpf(gFov, fov, 1.f - std::exp(-dt * 4.f));
@@ -718,8 +850,32 @@ void Game::buildFrame(FrameParams& fp, std::vector<BoxInstance>& dyn) {
     // ---- Player ----
     const Player& pl = w.player;
     if (pl.vehicle < 0 && !(pl.firstPerson && pl.life == LifeState::Alive)) {
-        int pose = pl.life == LifeState::Dead ? 1 : pl.swimming ? 2 : pl.aiming || (w.time - pl.lastShotTime < 0.4f) ? 5 : 0;
+        int pose = pl.life == LifeState::Dead ? 1 : pl.swimming ? 2 : pl.freefall ? 6 : pl.aiming || (w.time - pl.lastShotTime < 0.4f) ? 5 : 0;
         buildHumanoid(pl.pos, pl.yaw, pl.outfit, pl.anim, pl.moveAmount, pose, dyn);
+    }
+    // ---- Wildlife, cash pickups, parachute ----
+    buildWildlifeVisuals(w, dyn);
+    for (const Pickup& k : w.pickups) {
+        if (!k.active || distXZ(k.pos, cam) > 150.f) continue;
+        float bob = std::sin(w.time * 3.f + k.pos.x) * 0.1f;
+        dyn.push_back(makeBox(k.pos + Vec3(0, 0.35f + bob, 0), Vec3(0.5f, 0.45f, 0.35f), w.time, Vec4(0.25f, 0.42f, 0.2f, matCode(MAT_STD))));
+        dyn.push_back(makeBox(k.pos + Vec3(0, 0.62f + bob, 0), Vec3(0.2f, 0.12f, 0.2f), w.time, Vec4(0.25f, 0.42f, 0.2f, matCode(MAT_STD))));
+        dyn.push_back(makeBox(k.pos + Vec3(0, 0.05f, 0), Vec3(1.1f, 0.03f, 1.1f), -w.time, Vec4(0.4f, 2.6f, 0.6f, matCode(MAT_EMISSIVE))));
+    }
+    if (pl.vehicle < 0 && pl.parachute) {
+        Vec3 top = pl.pos + Vec3(0, 6.2f, 0);
+        Mat3 R = Mat3::rotY(pl.yaw);
+        static const Vec3 cols[2] = {Vec3(0.95f, 0.35f, 0.55f), Vec3(0.2f, 0.75f, 0.9f)};
+        for (int i = -3; i <= 3; i++) {
+            float a = i * 0.22f;
+            Vec3 c = top + R * Vec3(std::sin(a) * 4.f, std::cos(a) * 1.2f - 1.2f, 0);
+            dyn.push_back(makeBoxR(R * Mat3::rotZ(-a), c, Vec3(1.2f, 0.12f, 2.6f), Vec4(cols[(i + 3) % 2].x, cols[(i + 3) % 2].y, cols[(i + 3) % 2].z, matCode(MAT_STD))));
+        }
+        for (int sd = -1; sd <= 1; sd += 2) {
+            Vec3 a = pl.pos + Vec3(0, 1.6f, 0), b = top + R * Vec3(sd * 3.6f, -1.5f, 0);
+            Vec3 mid = (a + b) * 0.5f, dd = b - a;
+            dyn.push_back(makeBoxR(Mat3::rotY(std::atan2(dd.x, dd.z)) * Mat3::rotX(-std::asin(clampf(dd.y / length(dd), -1.f, 1.f))), mid, Vec3(0.02f, 0.02f, length(dd)), Vec4(0.9f, 0.9f, 0.9f, matCode(MAT_STD))));
+        }
     }
     // ---- Markers ----
     Vec3 tgt; float tr;
@@ -961,6 +1117,38 @@ void Game::applyScene(const LaunchOptions& opt) {
         putInVehicle(VehicleClass::Helicopter, Vec3(1700, 90, 1500), PI * 0.75f);
         w.vehicles[w.player.vehicle].rotor = 1.f;
         w.player.camPitch = -0.35f;
+    } else if (s == "skydive") {
+        w.player.pos = Vec3(1500, 140, 1150); w.player.parachute = true; w.player.onGround = false;
+        w.player.yaw = w.player.camYaw = 2.2f; w.player.camPitch = -0.35f;
+    } else if (s == "freefall") {
+        w.player.pos = Vec3(1500, 260, 1150); w.player.freefall = true; w.player.onGround = false;
+        w.player.vel = Vec3(0, -40, 0); w.player.yaw = w.player.camYaw = 2.2f; w.player.camPitch = -0.6f;
+    } else if (s == "convertible" || s == "cinematic") {
+        int n = w.city.nearestNode(diner->pos);
+        int to = -1;
+        for (int nb : w.city.nodes[n].nb) if (nb >= 0 && std::fabs(w.city.nodes[nb].pos.x - w.city.nodes[n].pos.x) < 1.f) to = nb;
+        if (to < 0) for (int nb : w.city.nodes[n].nb) if (nb >= 0) to = nb;
+        int id = putInVehicle(VehicleClass::Convertible, w.city.nodes[n].pos, 0);
+        if (id >= 0) { Vehicle& v = w.vehicles[id]; v.lane = 2.5f; placeOnSegment(w, v, n, to, 14.f); v.color = Vec3(0.1f, 0.65f, 0.6f); w.player.camYaw = v.yaw; }
+        gAutoDrive = true;
+        w.cinematic = s == "cinematic";
+    } else if (s == "heist") {
+        int n = w.city.nearestNode(Vec3(1450, 0, 1250));
+        int id = w.spawnVehicle(VehicleClass::Armored, w.city.nodes[n].pos + Vec3(-2.5f, City::ROAD_Y, 25), PI, Driver::Traffic);
+        if (id >= 0) { w.vehicles[id].health = 300.f; w.player.pos = w.city.nodes[n].pos + Vec3(-5.f, City::LAND_Y, 40); w.player.yaw = w.player.camYaw = PI; w.player.camPitch = -0.2f; }
+    } else if (s == "swamp") {
+        const WaterRect* best = nullptr; float bd = 1e9f;
+        for (const WaterRect& p : w.city.ponds) { float d = distXZ(Vec3((p.x0 + p.x1) * 0.5f, 0, (p.z0 + p.z1) * 0.5f), Vec3(400, 0, 1400)); if (d < bd) { bd = d; best = &p; } }
+        if (best) {
+            Vec3 c((best->x0 + best->x1) * 0.5f, 0, (best->z0 + best->z1) * 0.5f);
+            w.player.pos = Vec3(best->x0 - 6.f, City::LAND_Y, c.z); w.player.yaw = w.player.camYaw = PI * 0.5f; w.player.camPitch = -0.15f;
+            for (int i = 0; i < 3; i++) {
+                w.animals.emplace_back();
+                Animal& g = w.animals.back();
+                g.active = true; g.type = AnimalType::Alligator; g.home = c; g.radius = 8.f;
+                g.pos = c + Vec3(-6.f + i * 3.f, 0, -3.f + i * 3.f); g.yaw = -PI * 0.5f + i * 0.5f;
+            }
+        }
     } else if (s == "port") {
         w.player.pos = Vec3(1900, City::LAND_Y, 2520);
         w.player.camYaw = PI * 0.5f;
@@ -1049,6 +1237,36 @@ int Game::selfTest(int seconds) {
     run(45.f, idle);
     check(w.wanted.stars == 0, "wanted level cleared after evading");
 
+    // Skydive: drop from 200 m, open the parachute, land alive.
+    w.player.pos = Vec3(1450, 200, 1250); w.player.vel = Vec3(); w.player.health = 100; w.player.onGround = false;
+    run(3.f, idle);
+    check(w.player.freefall, "freefall detected after leaving a great height");
+    Controls jump; jump.jump = true;
+    run(0.05f, jump);
+    check(w.player.parachute, "parachute opens");
+    run(60.f, idle);
+    check(!w.player.parachute && w.player.health > 90.f && w.player.life == LifeState::Alive, "parachute landing is survivable");
+    // Armored truck heist: damage it, cash bags drop, collect one.
+    clearWanted(w);
+    {
+        int n = w.city.nearestNode(w.player.pos);
+        int id = w.spawnVehicle(VehicleClass::Armored, w.city.nodes[n].pos + Vec3(2.5f, 0, 30), 0, Driver::Traffic);
+        check(id >= 0, "armored truck spawns");
+        if (id >= 0) {
+            w.vehicles[id].health = 400.f;
+            run(0.1f, idle);
+            int bags = 0; Vec3 bag;
+            for (const Pickup& k : w.pickups) if (k.active) { bags++; bag = k.pos; }
+            check(w.vehicles[id].looted && bags >= 3, "damaged armored truck spills cash bags");
+            int m0 = w.player.money;
+            w.player.pos = bag; w.player.vel = Vec3();
+            run(0.2f, idle);
+            check(w.player.money > m0, "cash bag collected");
+            w.vehicles[id].active = false;
+        }
+    }
+    clearWanted(w);
+
     // Save / load round trip.
     std::string path = "selftest_save.sav";
     w.player.money = 4242;
@@ -1095,6 +1313,7 @@ int Game::run(const LaunchOptions& opt) {
     if (opt.legacy) world.settings.applyProfile(QualityProfile::Legacy);
     if (opt.profile >= 0) world.settings.applyProfile((QualityProfile)opt.profile);
     if (!initPlatform(opt)) return 1;
+    if (opt.noTextures) world.settings.textures = false;
     std::string settingsPath = userPath_ + "settings.ini";
     if (opt.profile < 0 && !opt.legacy && opt.screenshot.empty()) {
         Settings s = world.settings;

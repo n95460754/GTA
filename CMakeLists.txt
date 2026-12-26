@@ -1,5 +1,5 @@
 cmake_minimum_required(VERSION 3.16)
-project(NextGenOpenWorld VERSION 0.3.0 LANGUAGES CXX)
+project(NextGenOpenWorld VERSION 0.4.0 LANGUAGES CXX)
 
 set(CMAKE_CXX_STANDARD 17)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
@@ -41,6 +41,7 @@ add_library(ngow_core STATIC
   AI/Traffic.cpp
   AI/Pedestrians.cpp
   AI/Police.cpp
+  AI/Wildlife.cpp
   Missions/Missions.cpp
   Audio/Audio.cpp
   UI/Hud.cpp

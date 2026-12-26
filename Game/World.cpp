@@ -60,6 +60,17 @@ void World::emit(const Vec3& p, const Vec3& v, const Vec3& c, float life, float 
     particles.push_back({p, v, life, life, size, c, emissive, gravity});
 }
 
+void World::post(const std::string& handle, const std::string& text) {
+    feed.push_back({handle, text, 9.f});
+    while (feed.size() > 3) feed.pop_front();
+}
+
+void World::dropCash(const Vec3& p, int amount) {
+    for (Pickup& k : pickups)
+        if (!k.active) { k = {p, amount, 120.f, true}; return; }
+    if (pickups.size() < 64) pickups.push_back({p, amount, 120.f, true});
+}
+
 void World::addMoney(int amount) {
     player.money += amount;
     if (amount > 0) sound(SoundType::Cash, playerPos(), 0.7f);

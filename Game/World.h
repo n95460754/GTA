@@ -39,6 +39,9 @@ struct Player {
     float lastCrimeTime = -100;
     float lastShotTime = -100;
     float underwaterTime = 0;
+    bool freefall = false, parachute = false;
+    float robProgress = 0;
+    float airTime = 0;
     float speedometer = 0;
     float radioToastTimer = 0;
 };
@@ -72,6 +75,17 @@ struct Particle {
 };
 
 struct Notification { std::string text; float timer; };
+struct FeedPost { std::string handle, text; float timer; };
+struct Pickup { Vec3 pos; int cash = 0; float life = 0; bool active = false; };
+enum class AnimalType : uint8_t { Seagull, Pigeon, Alligator };
+struct Animal {
+    AnimalType type = AnimalType::Seagull;
+    bool active = false;
+    Vec3 pos, vel, home;
+    float yaw = 0, anim = 0, phase = 0, radius = 20, height = 25, timer = 0, biteCooldown = 0;
+    float health = 100;
+    bool fleeing = false;
+};
 
 struct World {
     City city;
@@ -86,6 +100,12 @@ struct World {
     std::vector<Particle> particles;
     std::vector<SoundEvent> sounds;
     std::deque<Notification> notes;
+    std::deque<FeedPost> feed;
+    std::vector<Pickup> pickups;
+    std::vector<Animal> animals;
+    std::vector<float> poiCooldown;
+    int peakStarsPosted = 0;
+    bool cinematic = false;
     std::string bigText, subtitle, helpText;
     float bigTextTimer = 0, subtitleTimer = 0, helpTimer = 0;
     Vec3 bigTextColor{1, 1, 1};
@@ -112,12 +132,16 @@ struct World {
     void emit(const Vec3& p, const Vec3& v, const Vec3& c, float life, float size, bool emissive, float gravity = 0);
     void explosion(const Vec3& p);
     void addMoney(int amount);
+    void post(const std::string& handle, const std::string& text);
+    void dropCash(const Vec3& p, int amount);
 };
 
 // Systems
 void updateTraffic(World& w, float dt);
 void updatePedestrians(World& w, float dt);
 void updatePolice(World& w, float dt);
+void updateWildlife(World& w, float dt);
+void buildWildlifeVisuals(const World& w, std::vector<BoxInstance>& out);
 void reportCrime(World& w, const Vec3& where, float heat, bool violent, const char* what);
 void addHeatDirect(World& w, float heat);
 void clearWanted(World& w);

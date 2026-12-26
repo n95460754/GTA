@@ -8,7 +8,7 @@
 <a href="https://github.com/n95460754/GTA/releases/latest"><img src="Documentation/media/btn-windows32.svg" alt="Download for Windows (32-bit)" width="230"></a>
 <a href="BUILDING.md"><img src="Documentation/media/btn-linux.svg" alt="Build on Linux" width="230"></a>
 
-![version](https://img.shields.io/badge/version-0.3.0-ee3f7c?style=flat-square&labelColor=160a2e)
+![version](https://img.shields.io/badge/version-0.4.0-ee3f7c?style=flat-square&labelColor=160a2e)
 ![platforms](https://img.shields.io/badge/platforms-Windows%20%7C%20Linux-7c3fd6?style=flat-square&labelColor=160a2e)
 ![engine](https://img.shields.io/badge/engine-custom%20C%2B%2B17-f58a2e?style=flat-square&labelColor=160a2e)
 ![graphics](https://img.shields.io/badge/graphics-OpenGL%203.3%20%2B%201.1-5fb3ff?style=flat-square&labelColor=160a2e)
@@ -38,6 +38,17 @@
 <tr>
 <td valign="top"><img src="Documentation/screenshots/08_penthouse_interior.jpg" alt="Penthouse interior"><br><b>Property and shops</b><br>Buy a penthouse on top of a 132 m tower, change outfits, eat to heal, buy ammo and armor, repair and upgrade your car, or drive a taxi.</td>
 <td valign="top"><img src="Documentation/screenshots/07_beach_sunrise.jpg" alt="Sunrise on Solmar Beach"><br><b>Sound and radio</b><br>Every sound is synthesized by the game: engines, sirens, rain, waves and three original radio stations.</td>
+</tr>
+</table>
+
+<table>
+<tr>
+<td width="50%" valign="top"><img src="Documentation/screenshots/10_parachute_dusk.jpg" alt="Parachuting over downtown at dusk"><br><b>Skydiving</b><br>Bail out of the helicopter, free-fall, then open your parachute (Space / A) and steer it down onto a rooftop or the beach.</td>
+<td width="50%" valign="top"><img src="Documentation/screenshots/12_armored_truck_heist.jpg" alt="Armored truck heist with cash bags and a news post"><br><b>Heists and hold-ups</b><br>Cash trucks drive downtown during business hours: damage one and it spills money bags. You can also hold up a shop by aiming at the clerk until the register is empty.</td>
+</tr>
+<tr>
+<td valign="top"><img src="Documentation/screenshots/11_cinematic_convertible.jpg" alt="Cinematic camera following a convertible"><br><b>Cinematic camera</b><br>Press C (D-pad up) for letterboxed film shots that cut between angles, made for cruising the Strip in a convertible.</td>
+<td valign="top"><img src="Documentation/screenshots/13_marsh_alligators.jpg" alt="Alligators in a marsh pond"><br><b>Wildlife and the social feed</b><br>Seagulls over the coast, pigeons downtown and alligators in the marsh. A city social feed reacts to your chases, robberies, heists and stunts.</td>
 </tr>
 </table>
 
@@ -78,6 +89,9 @@ sudo apt install build-essential cmake ninja-build libsdl2-dev libgl1-mesa-dev
 | Handbrake / horn | Space / Q | RB / L3 |
 | Helicopter up / down | Space / Ctrl | A / B |
 | 1st / 3rd person | V | R3 |
+| Cinematic camera | C | D-pad up |
+| Open parachute (in free-fall) | Space | A |
+| Rob a shop | Aim at the clerk | LT at the clerk |
 | Radio station | R | D-pad right |
 | Taxi job (in a taxi) | T | D-pad left |
 | Back / close menu | Esc | B |
