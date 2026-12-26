@@ -435,11 +435,11 @@ void Hud::draw(World& w, UI2D& ui, const HudContext& ctx) {
     }
     // Social feed (top right, under the weapon line).
     {
-        float fy = 100 * s + ty;
+        float fy = tUI ? 34 * s : 100 * s;  // touch: top centre, clear of the right-hand buttons
         for (const FeedPost& fpst : w.feed) {
             float a = clampf(fpst.timer, 0, 1);
             float tw = std::max(UI2D::textWidth(fpst.text, s * 1.2f), UI2D::textWidth(fpst.handle, s * 1.2f));
-            float x = W - 16 * s - tw - 10 * s;
+            float x = tUI ? W * 0.5f - (tw + 10 * s) * 0.5f : W - 16 * s - tw - 10 * s;
             ui.rect(x, fy, tw + 10 * s, 24 * s, Vec4(0.06f, 0.02f, 0.12f, 0.6f * a));
             ui.rect(x, fy, 2 * s, 24 * s, Vec4(1, 0.35f, 0.7f, a));
             ui.text(x + 6 * s, fy + 3 * s, fpst.handle.size() && fpst.handle[0] == '@' ? fpst.handle.substr(1) : fpst.handle, s * 1.2f, Vec4(1, 0.45f, 0.8f, a));

@@ -20,7 +20,7 @@ built with `makepkg`. All of these tests used software rendering, without a GPU.
 
 ## Android
 
-1. Copy `NextGenOpenWorld-0.7.0.apk` to the phone (or download it there) and open it.
+1. Copy `NextGenOpenWorld-0.7.1.apk` to the phone (or download it there) and open it.
 2. Allow installing from that source when Android asks ("Install unknown apps").
 3. Start **Next Gen Open World**. The first start takes a few seconds longer: the textures and 3D
    models are unpacked from the APK once.

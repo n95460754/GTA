@@ -91,4 +91,15 @@ bool Settings::save(const std::string& path) const {
     return true;
 }
 
+void Settings::applyMobilePreset() {
+    applyProfile(QualityProfile::High);
+    renderScale = 0.75f;      // phone screens are very dense: 75% still looks sharp, the HUD stays full-res
+    dynamicResolution = true; // drops to ~55% on slow phones instead of stuttering
+    targetFrameMs = 33.3f;    // steady 30 fps target, kinder to battery and heat
+    shadowRes = 2048;
+    meshDistance = 90.f;
+    drawDistance = 900; lodDistance = 320;
+    maxTraffic = 32; maxPeds = 40; maxLights = 16;
+}
+
 }  // namespace tw

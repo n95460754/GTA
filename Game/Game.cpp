@@ -1571,12 +1571,9 @@ int Game::run(const LaunchOptions& opt) {
     if (opt.legacy) world.settings.applyProfile(QualityProfile::Legacy);
     if (opt.profile >= 0) world.settings.applyProfile((QualityProfile)opt.profile);
 #if defined(__ANDROID__)
-    // Phones: battery- and thermal-friendly defaults (changeable in Settings).
-    world.settings.applyProfile(QualityProfile::Low);
-    world.settings.textures = true;
-    world.settings.meshDistance = 70.f;
-    world.settings.renderScale = 0.8f;
+    world.settings.applyMobilePreset();
 #endif
+    if (opt.mobile) world.settings.applyMobilePreset();
     if (!initPlatform(opt)) return 1;
     if (opt.noTextures) world.settings.textures = false;
     std::string settingsPath = userPath_ + "settings.ini";

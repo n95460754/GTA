@@ -22,7 +22,7 @@ def run(cmd, **kw):
     subprocess.run(cmd, check=True, **kw)
 
 def main():
-    version = sys.argv[sys.argv.index("--version") + 1] if "--version" in sys.argv else "0.7.0"
+    version = sys.argv[sys.argv.index("--version") + 1] if "--version" in sys.argv else "0.7.1"
     sdk = os.environ.get("ANDROID_SDK") or os.environ.get("ANDROID_HOME")
     if not sdk:
         sys.exit("Set ANDROID_SDK to your Android SDK directory")
@@ -73,7 +73,7 @@ def main():
         f.write("\n".join(names) + "\n")
     manifest = os.path.join(work, "AndroidManifest.xml")
     m = open(os.path.join(ROOT, "packaging", "android", "AndroidManifest.xml")).read()
-    m = m.replace('android:versionName="0.7.0"', f'android:versionName="{version}"')
+    m = m.replace('android:versionName="0.7.1"', f'android:versionName="{version}"')
     open(manifest, "w").write(m)
     flat = os.path.join(work, "res.zip")
     run([os.path.join(bt, "aapt2"), "compile", "--dir", os.path.join(ROOT, "packaging", "android", "res"), "-o", flat])

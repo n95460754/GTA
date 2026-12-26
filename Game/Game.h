@@ -38,7 +38,8 @@ struct LaunchOptions {
     bool skipTitle = false;
     bool noTextures = false;
     bool gles = false;    // force OpenGL ES 3 (default on Android)
-    bool touch = false;   // on-screen touch controls (default on Android)
+    bool touch = false;
+    bool mobile = false;  // desktop preview of the phone build: --mobile (GLES 3 + touch + phone preset)   // on-screen touch controls (default on Android)
 };
 
 class Game {

@@ -34,6 +34,9 @@ struct Settings {
     bool vibration = true;
 
     void applyProfile(QualityProfile p);
+    // Phones/tablets: the full High look (reflections, shadows, bloom, AO, motion blur), with resolution
+    // and crowd sizes tuned for mobile GPUs. Dynamic resolution keeps it smooth on slower phones.
+    void applyMobilePreset();
     bool load(const std::string& path);
     bool save(const std::string& path) const;
 };

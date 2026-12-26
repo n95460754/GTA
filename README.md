@@ -91,14 +91,15 @@ Arch users who prefer to build from source can run `makepkg -si` in [`packaging/
 
 ### Android
 
-Download `NextGenOpenWorld-0.7.0.apk` from **[Releases](https://github.com/n95460754/GTA/releases/latest)**, open it on
+Download `NextGenOpenWorld-0.7.1.apk` from **[Releases](https://github.com/n95460754/GTA/releases/latest)**, open it on
 your phone or tablet and allow "Install unknown apps" when Android asks. Needs Android 7.0 or newer and
 OpenGL ES 3 (almost every phone since 2016), 64-bit ARM or x86_64.
 
 The phone version has **on-screen touch controls**: a joystick appears wherever your left thumb touches,
 drag the right side of the screen to look around, and the buttons change between walking and driving
-(GAS, BRAKE, DRIFT, EXIT). Bluetooth controllers work too. Quality starts on Low to keep the phone cool;
-you can raise it in Settings.
+(GAS, BRAKE, DRIFT, EXIT). Bluetooth controllers work too. Phones get the full High look
+(wet-road reflections, shadows, neon bloom, ambient occlusion, motion blur); the resolution adjusts
+automatically to hold 30 fps. Lower it in Settings if your phone gets hot.
 
 <p align="center">
   <img src="Documentation/screenshots/18_android_touch_driving.jpg" width="49%" alt="Android touch controls while driving">

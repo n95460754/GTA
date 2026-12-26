@@ -48,6 +48,7 @@ int main(int argc, char** argv) {
         else if (a == "--no-textures") o.noTextures = true;
         else if (a == "--gles") o.gles = true;
         else if (a == "--touch") o.touch = true;
+        else if (a == "--mobile") { o.mobile = true; o.gles = true; o.touch = true; }
         else if (a == "--no-audio") o.noAudio = true;
         else if ((v = val("--seed="))) o.seed = (uint32_t)std::strtoul(v, nullptr, 10);
         else if ((v = val("--screenshot="))) o.screenshot = v;
