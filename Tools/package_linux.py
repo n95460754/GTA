@@ -107,7 +107,7 @@ def build_arch(version, out):
     return pkg
 
 def main():
-    version = "0.6.0"
+    version = "0.7.0"
     if "--version" in sys.argv:
         version = sys.argv[sys.argv.index("--version") + 1]
     out = os.path.join(ROOT, "Build/package"); os.makedirs(out, exist_ok=True)

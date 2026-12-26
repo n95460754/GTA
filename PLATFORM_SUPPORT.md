@@ -12,7 +12,8 @@ not executed · **Planned** = design exists, not implemented · **Not shipped** 
 | Windows 8.1 / 8 / 7 | x64 / x86 | same | GL 3.3, or `--legacy` | **Builds** | Same binary. If the GPU driver has no GL 3.3, the platform layer falls back to GL 1.1 automatically |
 | Windows Vista / XP | x86 | 32-bit build (`Build/windows-x86`) | GL 1.1 (`--profile=legacy`) | Builds, compatibility unverified | The exe header allows NT 5.x. Unknown: whether SDL 2.30 and the mingw-w64 runtime still load on XP. See [Compatibility/WINDOWS_LEGACY.md](Compatibility/WINDOWS_LEGACY.md) |
 | Windows 2000 / 98 / 95 | x86 | "Retro Edition" | GL 1.1 / software | Planned | Needs a raw Win32 platform backend and a Win9x-capable toolchain. See [Compatibility/RETRO_EDITION.md](Compatibility/RETRO_EDITION.md) |
-| PlayStation 4 (jailbroken homebrew) | x86_64 (Jaguar) | — | — | **Not shipped** | See [Compatibility/PS4_HOMEBREW.md](Compatibility/PS4_HOMEBREW.md) |
+| Android 7.0+ (phones, tablets, Android TV) | arm64-v8a, x86_64 | OpenGL ES 3 | `.apk` | **Built and verified, not run on a device** | APK signature and contents verified; the GLES 3 renderer and touch controls were tested on desktop Mesa; no emulator here (no KVM) |
+| PlayStation 4 (jailbroken, PS4 Linux) | x86_64 (Jaguar) | OpenGL (Mesa) | Arch `.pkg.tar.zst` | **Same as Arch Linux, not run on a PS4** | No AVX2 in the binary; see [Compatibility/PS4_HOMEBREW.md](Compatibility/PS4_HOMEBREW.md) |
 
 ## Graphics API fallback chain
 

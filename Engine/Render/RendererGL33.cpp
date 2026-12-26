@@ -14,7 +14,19 @@
 
 namespace tw {
 
-static GLuint compileShader(GLenum type, const char* src) {
+// True when running on an OpenGL ES 3 context (Android, or desktop with --gles). The same GLSL 3.30
+// sources are used; only the header is swapped, so both paths stay in sync.
+static bool gGLES = false;
+
+static GLuint compileShader(GLenum type, const char* srcIn) {
+    std::string code = srcIn;
+    if (gGLES) {
+        size_t p = code.find("#version 330 core");
+        if (p != std::string::npos)
+            code.replace(p, 17, "#version 300 es\nprecision highp float;\nprecision highp int;\nprecision highp sampler2D;\n"
+                                "precision highp sampler2DArray;\nprecision highp sampler2DShadow;");
+    }
+    const char* src = code.c_str();
     GLuint s = glCreateShader(type);
     glShaderSource(s, 1, &src, nullptr);
     glCompileShader(s);
@@ -54,6 +66,7 @@ class RendererGL33 final : public Renderer {
 public:
     bool init(Platform* platform) override {
         if (!loadGLFunctions(platform)) return false;
+        gGLES = platform->actualApi() == GraphicsApi::GLES3;
         progBox_ = linkProgram(shaders::kBoxVS, shaders::kBoxFS);
         progShadow_ = linkProgram(shaders::kShadowVS, shaders::kShadowFS);
         progSky_ = linkProgram(shaders::kFullscreenVS, shaders::kSkyFS);
@@ -135,7 +148,7 @@ public:
         for (GLuint p : {progBox_, progShadow_, progSky_, progBright_, progBlur_, progComposite_, prog2D_}) glDeleteProgram(p);
     }
 
-    const char* name() const override { return "OpenGL 3.3 Core (HDR, shadows, bloom)"; }
+    const char* name() const override { return gGLES ? "OpenGL ES 3 (HDR, shadows, bloom)" : "OpenGL 3.3 Core (HDR, shadows, bloom)"; }
 
     void uploadStatic(const std::vector<BoxInstance>& inst, const std::vector<StaticChunk>& chunks) override {
         chunks_ = chunks;
@@ -370,6 +383,11 @@ public:
         glBindFramebuffer(GL_FRAMEBUFFER, 0);
         glPixelStorei(GL_PACK_ALIGNMENT, 1);
         glReadBuffer(GL_BACK);
+        if (gGLES) {  // ES only guarantees RGBA reads
+            std::vector<uint8_t> rgba((size_t)width * height * 4);
+            glReadPixels(0, 0, width, height, GL_RGBA, GL_UNSIGNED_BYTE, rgba.data());
+            for (size_t i = 0; i < (size_t)width * height; i++) { rgb[i * 3] = rgba[i * 4]; rgb[i * 3 + 1] = rgba[i * 4 + 1]; rgb[i * 3 + 2] = rgba[i * 4 + 2]; }
+        } else
         glReadPixels(0, 0, width, height, GL_RGB, GL_UNSIGNED_BYTE, rgb.data());
         return glGetError() == GL_NO_ERROR;
     }
@@ -463,7 +481,7 @@ private:
         shadowRes_ = res;
         glGenTextures(1, &shadowTex_);
         glBindTexture(GL_TEXTURE_2D, shadowTex_);
-        glTexImage2D(GL_TEXTURE_2D, 0, GL_DEPTH_COMPONENT24, res, res, 0, GL_DEPTH_COMPONENT, GL_FLOAT, nullptr);
+        glTexImage2D(GL_TEXTURE_2D, 0, GL_DEPTH_COMPONENT24, res, res, 0, GL_DEPTH_COMPONENT, GL_UNSIGNED_INT, nullptr);
         glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_LINEAR);
         glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_LINEAR);
         glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_S, GL_CLAMP_TO_EDGE);
@@ -505,7 +523,7 @@ private:
             glDrawBuffers(2, bufs);
             glGenTextures(1, &t.depth);
             glBindTexture(GL_TEXTURE_2D, t.depth);
-            glTexImage2D(GL_TEXTURE_2D, 0, GL_DEPTH_COMPONENT24, w, h, 0, GL_DEPTH_COMPONENT, GL_FLOAT, nullptr);
+            glTexImage2D(GL_TEXTURE_2D, 0, GL_DEPTH_COMPONENT24, w, h, 0, GL_DEPTH_COMPONENT, GL_UNSIGNED_INT, nullptr);
             glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_NEAREST);
             glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_NEAREST);
             glFramebufferTexture2D(GL_FRAMEBUFFER, GL_DEPTH_ATTACHMENT, GL_TEXTURE_2D, t.depth, 0);

@@ -283,7 +283,7 @@ void Hud::draw(World& w, UI2D& ui, const HudContext& ctx) {
             for (const char* l : credits) { ui.text(40 * s, y, l, s * 1.4f, Vec4(1, 1, 1, 0.85f), 0); y += 12 * s; }
             ui.text(40 * s, H - 30 * s, prompt("ESC BACK", ctx.gamepad), s * 1.3f, Vec4(1, 1, 1, 0.5f), 0);
         }
-        ui.text(W - 16 * s, H - 16 * s, "V0.6  ORIGINAL GAME - CUSTOM TIDEWATER ENGINE", s, Vec4(1, 1, 1, 0.45f), 2);
+        ui.text(W - 16 * s, H - 16 * s, "V0.7  ORIGINAL GAME - CUSTOM TIDEWATER ENGINE", s, Vec4(1, 1, 1, 0.45f), 2);
         drawControls(ui, ctx, s);
         return;
     }
@@ -313,8 +313,11 @@ void Hud::draw(World& w, UI2D& ui, const HudContext& ctx) {
     if (ctx.screen != Screen::Map) drawWorldText(w, ui, ctx, s);
 
     // ---- Minimap & bars ----
-    float mm = std::floor(H * 0.27f);
-    float mx = 16 * s, my = H - mm - 30 * s;
+    // Touch layout keeps the bottom corners free for the thumbs: minimap goes top-left.
+    bool tUI = ctx.touch && ctx.touch->enabled;
+    float ty = tUI ? 34 * s : 0.f;
+    float mm = std::floor(H * (tUI ? 0.22f : 0.27f));
+    float mx = 16 * s, my = tUI ? 16 * s : H - mm - 30 * s;
     drawMinimap(w, ui, mx, my, mm, s);
     float barW = mm;
     float by = my + mm + 6 * s;
@@ -327,32 +330,35 @@ void Hud::draw(World& w, UI2D& ui, const HudContext& ctx) {
     char buf[128];
     int hh = (int)w.env.hours, mi = (int)((w.env.hours - hh) * 60.f);
     std::snprintf(buf, sizeof(buf), "%02d:%02d  %s", hh, mi, weatherName(w.env.weather));
-    ui.text(W - 16 * s, 12 * s, buf, s * 2, kWhite, 2);
-    ui.text(W - 16 * s, 30 * s, money(w.player.money), s * 3, kGreen, 2);
+    ui.text(W - 16 * s, 12 * s + ty, buf, s * 2, kWhite, 2);
+    ui.text(W - 16 * s, 30 * s + ty, money(w.player.money), s * 3, kGreen, 2);
     {
         bool blink = w.wanted.stars > 0 && !w.wanted.seenNow && std::fmod(w.time, 0.7f) < 0.35f;
         for (int i = 0; i < 5; i++) {
             bool on = i < w.wanted.stars;
             Vec4 c = on ? (blink ? Vec4(0.5f, 0.5f, 0.6f, 1) : kGold) : Vec4(1, 1, 1, 0.18f);
             if (on && w.wanted.flash > 0 && std::fmod(w.time, 0.2f) < 0.1f) c = kWhite;
-            ui.text(W - 16 * s - (4 - i) * 20 * s, 56 * s, "@", s * 3, c, 2);
+            ui.text(W - 16 * s - (4 - i) * 20 * s, 56 * s + ty, "@", s * 3, c, 2);
         }
     }
-    ui.text(W - 16 * s, 82 * s, w.player.ammo > 0 ? ("PISTOL  " + std::to_string(w.player.ammo)) : "UNARMED", s * 1.5f, Vec4(1, 1, 1, 0.85f), 2);
+    ui.text(W - 16 * s, 82 * s + ty, w.player.ammo > 0 ? ("PISTOL  " + std::to_string(w.player.ammo)) : "UNARMED", s * 1.5f, Vec4(1, 1, 1, 0.85f), 2);
 
     // ---- Vehicle info ----
     if (Vehicle* v = w.playerVehicle()) {
         float kmh = v->speed() * 3.6f;
+        float vx = tUI ? W * 0.5f : W - 16 * s;
+        int al = tUI ? 1 : 2;
         std::snprintf(buf, sizeof(buf), "%d", (int)kmh);
-        ui.text(W - 16 * s, H - 42 * s, buf, s * 4, kWhite, 2);
-        ui.text(W - 16 * s, H - 14 * s, "KM/H", s * 1.5f, Vec4(1, 1, 1, 0.7f), 2);
-        ui.text(W - 16 * s, H - 56 * s, v->spec().name, s * 1.5f, kCyan, 2);
+        ui.text(vx, H - 42 * s, buf, s * 4, kWhite, al);
+        ui.text(vx, H - 14 * s, "KM/H", s * 1.5f, Vec4(1, 1, 1, 0.7f), al);
+        ui.text(vx, H - 56 * s, v->spec().name, s * 1.5f, kCyan, al);
         float hp = clampf(v->health / 1000.f, 0, 1);
-        ui.rect(W - 16 * s - 80 * s, H - 64 * s, 80 * s, 3 * s, Vec4(0, 0, 0, 0.6f));
-        ui.rect(W - 16 * s - 80 * s, H - 64 * s, 80 * s * hp, 3 * s, hp > 0.4f ? Vec4(0.9f, 0.9f, 0.9f, 0.9f) : kRed);
+        float hx = tUI ? W * 0.5f - 40 * s : W - 16 * s - 80 * s;
+        ui.rect(hx, H - 64 * s, 80 * s, 3 * s, Vec4(0, 0, 0, 0.6f));
+        ui.rect(hx, H - 64 * s, 80 * s * hp, 3 * s, hp > 0.4f ? Vec4(0.9f, 0.9f, 0.9f, 0.9f) : kRed);
         if (v->spec().kind == VehicleKind::Heli) {
             std::snprintf(buf, sizeof(buf), "ALT %dM", (int)(v->pos.y));
-            ui.text(W - 16 * s, H - 78 * s, buf, s * 1.5f, kWhite, 2);
+            ui.text(vx, H - 78 * s, buf, s * 1.5f, kWhite, al);
         }
     }
     if (w.player.radioToastTimer > 0 && w.player.vehicle >= 0) {
@@ -361,7 +367,7 @@ void Hud::draw(World& w, UI2D& ui, const HudContext& ctx) {
     }
     if (w.districtToast > 0) {
         float a = clampf(w.districtToast, 0, 1);
-        ui.text(W - 16 * s, H - (w.player.vehicle >= 0 ? 96 : 30) * s, districtName(w.lastDistrict), s * 2, Vec4(1, 1, 1, a), 2);
+        ui.text(tUI ? W * 0.5f : W - 16 * s, H - (w.player.vehicle >= 0 ? 96 : (tUI ? 70 : 30)) * s, districtName(w.lastDistrict), s * 2, Vec4(1, 1, 1, a), tUI ? 1 : 2);
     }
 
     // ---- Mission objective & timer ----
@@ -385,10 +391,11 @@ void Hud::draw(World& w, UI2D& ui, const HudContext& ctx) {
     if (w.helpTimer > 0 && !w.helpText.empty()) {
         std::string ht = prompt(w.helpText, ctx.gamepad);
         float tw = UI2D::textWidth(ht, s * 1.5f);
-        ui.rect(14 * s, 12 * s, tw + 12 * s, 16 * s, kPanel);
-        ui.text(20 * s, 16 * s, ht, s * 1.5f, kWhite);
+        float hy = tUI ? my + mm + 22 * s : 12 * s;
+        ui.rect(14 * s, hy, tw + 12 * s, 16 * s, kPanel);
+        ui.text(20 * s, hy + 4 * s, ht, s * 1.5f, kWhite);
     }
-    float ny = 36 * s;
+    float ny = tUI ? my + mm + 42 * s : 36 * s;
     for (const Notification& n : w.notes) {
         float a = clampf(n.timer, 0, 1);
         float tw = UI2D::textWidth(n.text, s * 1.5f);
@@ -428,7 +435,7 @@ void Hud::draw(World& w, UI2D& ui, const HudContext& ctx) {
     }
     // Social feed (top right, under the weapon line).
     {
-        float fy = 100 * s;
+        float fy = 100 * s + ty;
         for (const FeedPost& fpst : w.feed) {
             float a = clampf(fpst.timer, 0, 1);
             float tw = std::max(UI2D::textWidth(fpst.text, s * 1.2f), UI2D::textWidth(fpst.handle, s * 1.2f));
@@ -450,6 +457,8 @@ void Hud::draw(World& w, UI2D& ui, const HudContext& ctx) {
         ui.text(W * 0.5f, H * 0.2f, buf, s * 3, kWhite, 1);
         if (w.player.freefall) ui.text(W * 0.5f, H * 0.2f + 26 * s, ctx.gamepad ? "PRESS [A] TO OPEN PARACHUTE" : "PRESS SPACE TO OPEN PARACHUTE", s * 2, alt < 60.f && std::fmod(w.time, 0.4f) < 0.2f ? kRed : kGold, 1);
     }
+
+    if (ctx.touch && ctx.screen == Screen::Playing) ctx.touch->draw(ui, W, H, s);
 
     // Crosshair on foot.
     if (w.player.vehicle < 0 && w.player.life == LifeState::Alive && ctx.screen == Screen::Playing) {

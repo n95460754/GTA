@@ -1,5 +1,6 @@
 #pragma once
 #include "UI2D.h"
+#include "TouchControls.h"
 #include "../Game/World.h"
 #include <string>
 #include <vector>
@@ -24,6 +25,7 @@ struct HudContext {
     std::string menuTitle;
     std::vector<std::pair<std::string, std::string>> items;  // label, value
     float introTime = 0;
+    const TouchControls* touch = nullptr;
 };
 
 class Hud {

@@ -346,6 +346,30 @@ TEST(controller_mapping) {
     in.padLY = -0.9f; c = Game::mapControls(in, latch); CHECK(c.menuUp);
 }
 
+TEST(touch_controls_mapping) {
+    TouchControls tc; tc.enabled = true;
+    InputState in;
+    // Finger 1: joystick, dragged right/up. Finger 2: on the GAS pedal (in a vehicle).
+    in.touches[0] = TouchPoint(); in.touches[0].id = 1; in.touches[0].active = in.touches[0].began = true;
+    in.touches[0].x = in.touches[0].startX = 0.2f; in.touches[0].y = in.touches[0].startY = 0.7f;
+    tc.apply(in, true, true, false, 16.f / 9.f, 1280, 720);
+    in.touches[0].began = false; in.touches[0].x = 0.26f; in.touches[0].y = 0.65f;
+    in.touches[1] = TouchPoint(); in.touches[1].id = 2; in.touches[1].active = in.touches[1].began = true;
+    in.touches[1].x = 0.91f; in.touches[1].y = 0.72f;
+    tc.releaseAll(in);
+    tc.apply(in, true, true, false, 16.f / 9.f, 1280, 720);
+    CHECK(in.padLX > 0.5f && in.padLY < -0.2f);
+    CHECK(in.padRT > 0.5f);
+    float sens0 = 0; Controls c = Game::mapControls(in, sens0);
+    CHECK(c.throttle > 0.5f && c.steer > 0.5f);
+    // A tap on EXIT presses Y (enter/exit vehicle) exactly on the first frame.
+    InputState in2;
+    in2.touches[0] = TouchPoint(); in2.touches[0].id = 3; in2.touches[0].active = in2.touches[0].began = true;
+    in2.touches[0].x = 0.66f; in2.touches[0].y = 0.62f;
+    tc.releaseAll(in2); tc.apply(in2, true, true, false, 16.f / 9.f, 1280, 720);
+    float sens1 = 0; CHECK(Game::mapControls(in2, sens1).enterExit);
+}
+
 int main() {
     for (auto& t : registry()) {
         int before = gFail;

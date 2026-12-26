@@ -46,6 +46,8 @@ int main(int argc, char** argv) {
             o.weather = w == "clear" ? 0 : w == "cloudy" ? 1 : w == "rain" ? 2 : w == "storm" ? 3 : w == "fog" ? 4 : -1;
         } else if (a == "--play") o.skipTitle = true;
         else if (a == "--no-textures") o.noTextures = true;
+        else if (a == "--gles") o.gles = true;
+        else if (a == "--touch") o.touch = true;
         else if (a == "--no-audio") o.noAudio = true;
         else if ((v = val("--seed="))) o.seed = (uint32_t)std::strtoul(v, nullptr, 10);
         else if ((v = val("--screenshot="))) o.screenshot = v;

@@ -1117,11 +1117,28 @@ void Game::newGame() {
     screen_ = Screen::Intro;
 }
 
-void Game::menuInput(const Controls& c, const std::string& settingsPath) {
+void Game::menuInput(const Controls& cIn, const std::string& settingsPath) {
     rebuildMenu();
     auto& it = hudCtx_.items;
     int n = (int)it.size();
     if (n == 0) return;
+    Controls c = cIn;
+    if (touch_.tapped) {  // tap a menu entry (positions mirror Hud::drawMenu / the title layout)
+        float W = (float)hudCtx_.width, H = (float)hudCtx_.height;
+        float s = std::max(1.f, std::floor(H / 300.f));
+        float px = touch_.tapX * W, py = touch_.tapY * H;
+        for (int i = 0; i < n; i++) {
+            bool hit;
+            if (screen_ == Screen::Title) { float y = H * 0.45f + i * 24 * s; hit = py > y - 6 * s && py < y + 18 * s && px < W * 0.45f; }
+            else { float y = H * 0.18f + 50 * s + i * 20 * s; hit = py > y - 5 * s && py < y + 15 * s && std::fabs(px - W * 0.5f) < 160 * s; }
+            if (hit) {
+                hudCtx_.menuIndex = i;
+                if (screen_ == Screen::Settings && !it[i].second.empty()) { if (px < W * 0.5f) c.menuLeft = true; else c.menuRight = true; }
+                else c.menuSelect = true;
+            }
+        }
+        if (screen_ == Screen::Credits) c.back = true;
+    }
     if (c.menuUp) { hudCtx_.menuIndex = (hudCtx_.menuIndex + n - 1) % n; world.sound(SoundType::Footstep, world.camPos, 0.4f); }
     if (c.menuDown) { hudCtx_.menuIndex = (hudCtx_.menuIndex + 1) % n; world.sound(SoundType::Footstep, world.camPos, 0.4f); }
     const std::string label = it[hudCtx_.menuIndex].first;
@@ -1531,9 +1548,14 @@ bool Game::initPlatform(const LaunchOptions& opt) {
     cfg.fullscreen = opt.fullscreen || world.settings.fullscreen;
     cfg.vsync = opt.screenshot.empty() && world.settings.vsync;
     cfg.api = world.settings.legacyRenderer ? GraphicsApi::OpenGLLegacy11 : GraphicsApi::OpenGL33Core;
+#if defined(__ANDROID__)
+    cfg.api = GraphicsApi::GLES3;
+    cfg.fullscreen = true;
+#endif
+    if (opt.gles) cfg.api = GraphicsApi::GLES3;
     if (!platform_->init(cfg)) return false;
     userPath_ = platform_->userDataPath();
-    if (platform_->actualApi() == GraphicsApi::OpenGL33Core) renderer_.reset(createRendererGL33());
+    if (platform_->actualApi() == GraphicsApi::OpenGL33Core || platform_->actualApi() == GraphicsApi::GLES3) renderer_.reset(createRendererGL33());
     else { renderer_.reset(createRendererLegacyGL()); world.settings.legacyRenderer = true; }
     if (!renderer_->init(platform_.get())) {
         std::fprintf(stderr, "Renderer init failed. Try --legacy.\n");
@@ -1548,6 +1570,13 @@ int Game::run(const LaunchOptions& opt) {
     world.settings.applyProfile(QualityProfile::High);
     if (opt.legacy) world.settings.applyProfile(QualityProfile::Legacy);
     if (opt.profile >= 0) world.settings.applyProfile((QualityProfile)opt.profile);
+#if defined(__ANDROID__)
+    // Phones: battery- and thermal-friendly defaults (changeable in Settings).
+    world.settings.applyProfile(QualityProfile::Low);
+    world.settings.textures = true;
+    world.settings.meshDistance = 70.f;
+    world.settings.renderScale = 0.8f;
+#endif
     if (!initPlatform(opt)) return 1;
     if (opt.noTextures) world.settings.textures = false;
     std::string settingsPath = userPath_ + "settings.ini";
@@ -1562,6 +1591,11 @@ int Game::run(const LaunchOptions& opt) {
     std::printf("[game] world ready in %.2f s\n", platform_->timeSeconds() - t0);
     if (!opt.noAudio) audio_.init(platform_.get());
     bool shot = !opt.screenshot.empty();
+    touch_.enabled = opt.touch;
+#if defined(__ANDROID__)
+    touch_.enabled = true;
+#endif
+    hudCtx_.touch = &touch_;
     if (shot || opt.skipTitle) screen_ = Screen::Playing;
     if (shot) applyScene(opt);
     else if (opt.hours >= 0 || opt.weather >= 0) applyScene(opt);
@@ -1581,6 +1615,13 @@ int Game::run(const LaunchOptions& opt) {
         if (shot) frameDt = 1.f / 30.f;
         platform_->pollEvents(input_);
         if (input_.quitRequested) break;
+        {
+            int tw = 1280, th = 720;
+            platform_->drawableSize(tw, th);
+            Vehicle* tv = world.playerVehicle();
+            touch_.releaseAll(input_);
+            touch_.apply(input_, screen_ == Screen::Playing, tv != nullptr, tv && tv->spec().kind == VehicleKind::Heli, (float)tw / std::max(1, th), (float)tw, (float)th);
+        }
         Controls c = shot ? Controls() : readControls(input_);
         if (c.stats) hudCtx_.showStats = !hudCtx_.showStats;
         if (input_.focusLost && screen_ == Screen::Playing) { screen_ = Screen::Paused; platform_->setMouseCaptured(false); }
@@ -1593,7 +1634,7 @@ int Game::run(const LaunchOptions& opt) {
             case Screen::Intro: {
                 hudCtx_.introTime += frameDt;
                 updateSimulation(frameDt, Controls());
-                if (hudCtx_.introTime > 14.f || c.menuSelect || c.back || c.pause || input_.padWasPressed(PadButton::Start)) {
+                if (hudCtx_.introTime > 14.f || c.menuSelect || c.back || c.pause || input_.padWasPressed(PadButton::Start) || touch_.tapped) {
                     screen_ = Screen::Playing;
                     platform_->setMouseCaptured(true);
                     world.say("MARISOL IS WAITING AT THE SUNRISE DINER - FOLLOW THE YELLOW MARKER.", 6.f);
@@ -1620,7 +1661,7 @@ int Game::run(const LaunchOptions& opt) {
                 }
             } break;
             case Screen::Map:
-                if (c.map || c.pause || c.back) screen_ = Screen::Playing;
+                if (c.map || c.pause || c.back || touch_.tapped) screen_ = Screen::Playing;
                 break;
         }
         saveStatusTimer_ -= frameDt;

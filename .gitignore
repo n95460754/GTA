@@ -14,3 +14,4 @@ selftest_save.sav
 .vscode/
 .idea/
 /Build/package/
+/Build/android/

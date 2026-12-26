@@ -1,4 +1,5 @@
 #include "GLFuncs.h"
+#ifndef TW_GL_NO_LOADER
 #include "../../Platform/Platform.h"
 #include <cstdio>
 
@@ -17,3 +18,4 @@ bool loadGLFunctions(Platform* p) {
     return ok;
 }
 }  // namespace tw
+#endif

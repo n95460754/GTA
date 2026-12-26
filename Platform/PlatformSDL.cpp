@@ -5,6 +5,10 @@
 #include <cstring>
 #include <cmath>
 #include <cstdlib>
+#include <vector>
+#if defined(__ANDROID__)
+#include <sys/stat.h>
+#endif
 
 namespace tw {
 
@@ -18,7 +22,7 @@ static Key mapScancode(SDL_Scancode sc) {
         case SDL_SCANCODE_N: return Key::N; case SDL_SCANCODE_X: return Key::X; case SDL_SCANCODE_Z: return Key::Z;
         case SDL_SCANCODE_SPACE: return Key::Space; case SDL_SCANCODE_LSHIFT: return Key::LShift;
         case SDL_SCANCODE_LCTRL: return Key::LCtrl; case SDL_SCANCODE_TAB: return Key::Tab;
-        case SDL_SCANCODE_ESCAPE: return Key::Escape; case SDL_SCANCODE_RETURN: return Key::Enter;
+        case SDL_SCANCODE_ESCAPE: case SDL_SCANCODE_AC_BACK: return Key::Escape; case SDL_SCANCODE_RETURN: return Key::Enter;
         case SDL_SCANCODE_UP: return Key::Up; case SDL_SCANCODE_DOWN: return Key::Down;
         case SDL_SCANCODE_LEFT: return Key::Left; case SDL_SCANCODE_RIGHT: return Key::Right;
         case SDL_SCANCODE_F1: return Key::F1; case SDL_SCANCODE_F2: return Key::F2; case SDL_SCANCODE_F3: return Key::F3;
@@ -49,10 +53,16 @@ class PlatformSDL final : public Platform {
 public:
     bool init(const WindowConfig& cfg) override {
         Uint32 flags = SDL_INIT_VIDEO | SDL_INIT_GAMECONTROLLER | SDL_INIT_TIMER;
+        SDL_SetHint(SDL_HINT_TOUCH_MOUSE_EVENTS, "0");
+        SDL_SetHint(SDL_HINT_ANDROID_TRAP_BACK_BUTTON, "1");
         if (SDL_Init(flags) != 0) { std::fprintf(stderr, "SDL_Init failed: %s\n", SDL_GetError()); return false; }
         if (cfg.api == GraphicsApi::None) { api_ = GraphicsApi::None; return true; }
         api_ = cfg.api;
-        if (api_ == GraphicsApi::OpenGL33Core) {
+        if (api_ == GraphicsApi::GLES3) {  // phones / tablets (and desktop testing with --gles)
+            SDL_GL_SetAttribute(SDL_GL_CONTEXT_MAJOR_VERSION, 3);
+            SDL_GL_SetAttribute(SDL_GL_CONTEXT_MINOR_VERSION, 0);
+            SDL_GL_SetAttribute(SDL_GL_CONTEXT_PROFILE_MASK, SDL_GL_CONTEXT_PROFILE_ES);
+        } else if (api_ == GraphicsApi::OpenGL33Core) {
             SDL_GL_SetAttribute(SDL_GL_CONTEXT_MAJOR_VERSION, 3);
             SDL_GL_SetAttribute(SDL_GL_CONTEXT_MINOR_VERSION, 3);
             SDL_GL_SetAttribute(SDL_GL_CONTEXT_PROFILE_MASK, SDL_GL_CONTEXT_PROFILE_CORE);
@@ -107,7 +117,20 @@ public:
                     if (k != Key::Unknown) { if (!e.key.repeat) in.pressed[(int)k] = true; in.down[(int)k] = true; }
                 } break;
                 case SDL_KEYUP: { Key k = mapScancode(e.key.keysym.scancode); if (k != Key::Unknown) in.down[(int)k] = false; } break;
-                case SDL_MOUSEMOTION: if (std::abs(e.motion.xrel) + std::abs(e.motion.yrel) > 2) in.usingGamepad = false; in.mouseDX += (float)e.motion.xrel; in.mouseDY += (float)e.motion.yrel; break;
+                case SDL_FINGERDOWN: case SDL_FINGERMOTION: case SDL_FINGERUP: {
+                    in.usingTouch = true; in.usingGamepad = false;
+                    TouchPoint* slot = nullptr;
+                    for (TouchPoint& t : in.touches) if (t.active && t.id == (long long)e.tfinger.fingerId) slot = &t;
+                    if (!slot && e.type == SDL_FINGERDOWN)
+                        for (TouchPoint& t : in.touches) if (!t.active) { slot = &t; break; }
+                    if (!slot) break;
+                    if (e.type == SDL_FINGERDOWN) { *slot = TouchPoint(); slot->id = (long long)e.tfinger.fingerId; slot->active = slot->began = true; slot->startX = e.tfinger.x; slot->startY = e.tfinger.y; }
+                    if (e.type == SDL_FINGERMOTION) { slot->dx += e.tfinger.dx; slot->dy += e.tfinger.dy; }
+                    slot->x = e.tfinger.x; slot->y = e.tfinger.y;
+                    if (e.type == SDL_FINGERUP) slot->ended = true;
+                } break;
+                case SDL_MOUSEMOTION:
+                    if (e.motion.which == SDL_TOUCH_MOUSEID) break; if (std::abs(e.motion.xrel) + std::abs(e.motion.yrel) > 2) in.usingGamepad = false; in.mouseDX += (float)e.motion.xrel; in.mouseDY += (float)e.motion.yrel; break;
                 case SDL_MOUSEBUTTONDOWN:
                     if (e.button.button == SDL_BUTTON_LEFT) { in.mouseLeft = true; in.mouseLeftPressed = true; }
                     if (e.button.button == SDL_BUTTON_RIGHT) in.mouseRight = true;
@@ -159,12 +182,46 @@ public:
         if (p) SDL_free(p);
         return s;
     }
+#if defined(__ANDROID__)
+    // Android: assets live inside the APK. On first launch (or after an update) copy them to internal
+    // storage so the renderer can open them as regular files; asset_list.txt names every file.
+    std::string basePath() const override {
+        const char* internal = SDL_AndroidGetInternalStoragePath();
+        std::string root = std::string(internal ? internal : ".") + "/";
+        std::string marker = root + "Assets/.extracted_v7";
+        if (FILE* f = std::fopen(marker.c_str(), "rb")) { std::fclose(f); return root; }
+        SDL_RWops* list = SDL_RWFromFile("asset_list.txt", "rb");
+        if (!list) return root;
+        std::string names((size_t)SDL_RWsize(list), '\0');
+        SDL_RWread(list, &names[0], 1, names.size());
+        SDL_RWclose(list);
+        size_t pos = 0;
+        while (pos < names.size()) {
+            size_t e = names.find('\n', pos);
+            std::string rel = names.substr(pos, e == std::string::npos ? std::string::npos : e - pos);
+            pos = e == std::string::npos ? names.size() : e + 1;
+            if (rel.empty()) continue;
+            SDL_RWops* in = SDL_RWFromFile(rel.c_str(), "rb");
+            if (!in) continue;
+            std::vector<char> data((size_t)SDL_RWsize(in));
+            if (!data.empty()) SDL_RWread(in, data.data(), 1, data.size());
+            SDL_RWclose(in);
+            std::string out = root + rel;
+            for (size_t k = root.size(); k < out.size(); k++)
+                if (out[k] == '/') { out[k] = 0; mkdir(out.c_str(), 0755); out[k] = '/'; }
+            if (FILE* f = std::fopen(out.c_str(), "wb")) { std::fwrite(data.data(), 1, data.size(), f); std::fclose(f); }
+        }
+        if (FILE* f = std::fopen(marker.c_str(), "wb")) std::fclose(f);
+        return root;
+    }
+#else
     std::string basePath() const override {
         char* p = SDL_GetBasePath();
         std::string s = p ? p : "./";
         if (p) SDL_free(p);
         return s;
     }
+#endif
     bool startAudio(int sampleRate, AudioCallback cb) override {
         if (SDL_InitSubSystem(SDL_INIT_AUDIO) != 0) { std::fprintf(stderr, "Audio init failed: %s\n", SDL_GetError()); return false; }
         cb_ = std::move(cb);

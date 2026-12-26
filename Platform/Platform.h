@@ -15,6 +15,8 @@ enum class Key : int {
 
 enum class PadButton : int { A = 0, B, X, Y, LB, RB, Back, Start, LStick, RStick, DUp, DDown, DLeft, DRight, Count };
 
+struct TouchPoint { long long id = 0; float x = 0, y = 0, startX = 0, startY = 0, dx = 0, dy = 0; bool active = false, began = false, ended = false; };
+
 struct InputState {
     bool down[(int)Key::Count] = {};
     bool pressed[(int)Key::Count] = {};
@@ -27,7 +29,9 @@ struct InputState {
     bool padDown[(int)PadButton::Count] = {};
     bool padPressed[(int)PadButton::Count] = {};
     bool quitRequested = false;
-    bool usingGamepad = false;   // last input came from a controller (drives on-screen prompts)
+    bool usingGamepad = false;
+    TouchPoint touches[10];   // normalized 0..1 screen coordinates
+    bool usingTouch = false;   // last input came from a controller (drives on-screen prompts)
     std::string padName;
     bool focusLost = false;
 
@@ -38,10 +42,11 @@ struct InputState {
         for (bool& p : pressed) p = false;
         for (bool& p : padPressed) p = false;
         mouseDX = mouseDY = 0; wheel = 0; mouseLeftPressed = false; focusLost = false;
+        for (TouchPoint& t : touches) { if (t.ended) t.active = false; t.began = t.ended = false; t.dx = t.dy = 0; }
     }
 };
 
-enum class GraphicsApi { OpenGL33Core, OpenGLLegacy11, None };
+enum class GraphicsApi { OpenGL33Core, OpenGLLegacy11, GLES3, None };
 
 struct WindowConfig {
     int width = 1280, height = 720;

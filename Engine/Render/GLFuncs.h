@@ -1,9 +1,17 @@
 // Minimal OpenGL loader: GL 1.1 entry points come from the system GL library; everything newer
 // is resolved at runtime through the platform layer (no GLEW/GLAD dependency).
 #pragma once
+#if defined(__ANDROID__)
+// Android: OpenGL ES 3.2 headers, functions linked directly from libGLESv3 (no loader needed).
+#include <GLES3/gl32.h>
+#define TW_GL_NO_LOADER 1
+namespace tw { class Platform; inline bool loadGLFunctions(Platform*) { return true; } }
+#else
 // SDL_opengl.h pulls in the system gl.h plus SDL's bundled glext.h, so this also builds with MSVC
 // (whose Windows SDK ships no glext.h). Function prototypes are not used: see loader below.
 #include <SDL_opengl.h>
+#endif
+#ifndef TW_GL_NO_LOADER
 
 namespace tw {
 class Platform;
@@ -105,3 +113,4 @@ TW_GL_FUNCS(TW_GL_DECLARE)
 #define glTexSubImage3D tw::p_glTexSubImage3D
 #define glGenerateMipmap tw::p_glGenerateMipmap
 #define glDrawElementsInstanced tw::p_glDrawElementsInstanced
+#endif  // TW_GL_NO_LOADER

@@ -37,6 +37,8 @@ struct LaunchOptions {
     uint32_t seed = 1337;
     bool skipTitle = false;
     bool noTextures = false;
+    bool gles = false;    // force OpenGL ES 3 (default on Android)
+    bool touch = false;   // on-screen touch controls (default on Android)
 };
 
 class Game {
@@ -84,6 +86,7 @@ private:
     Hud hud_;
     UI2D ui_;
     InputState input_;
+    TouchControls touch_;
     HudContext hudCtx_;
     Screen screen_ = Screen::Title;
     std::string userPath_;

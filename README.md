@@ -8,7 +8,7 @@
 <a href="https://github.com/n95460754/GTA/releases/latest"><img src="Documentation/media/btn-windows32.svg" alt="Download for Windows (32-bit)" width="230"></a>
 <a href="https://github.com/n95460754/GTA/releases/latest"><img src="Documentation/media/btn-linux.svg" alt="Linux: .deb and Arch packages" width="230"></a>
 
-![version](https://img.shields.io/badge/version-0.6.0-ee3f7c?style=flat-square&labelColor=160a2e)
+![version](https://img.shields.io/badge/version-0.7.0-ee3f7c?style=flat-square&labelColor=160a2e)
 ![platforms](https://img.shields.io/badge/platforms-Windows%20%7C%20Linux-7c3fd6?style=flat-square&labelColor=160a2e)
 ![engine](https://img.shields.io/badge/engine-custom%20C%2B%2B17-f58a2e?style=flat-square&labelColor=160a2e)
 ![graphics](https://img.shields.io/badge/graphics-OpenGL%203.3%20%2B%201.1-5fb3ff?style=flat-square&labelColor=160a2e)
@@ -81,13 +81,34 @@ Download the package for your distribution from **[Releases](https://github.com/
 
 | Distribution | File | Install |
 |---|---|---|
-| Ubuntu 22.04+, Debian 12+, Linux Mint 21+, Pop!_OS, Zorin | `nextgen-open-world_0.6.0_amd64.deb` | Double-click it, or `sudo apt install ./nextgen-open-world_0.6.0_amd64.deb` |
-| Arch Linux, Manjaro, EndeavourOS, CachyOS | `nextgen-open-world-0.6.0-1-x86_64.pkg.tar.zst` | `sudo pacman -U nextgen-open-world-0.6.0-1-x86_64.pkg.tar.zst` |
+| Ubuntu 22.04+, Debian 12+, Linux Mint 21+, Pop!_OS, Zorin | `nextgen-open-world_0.7.0_amd64.deb` | Double-click it, or `sudo apt install ./nextgen-open-world_0.7.0_amd64.deb` |
+| Arch Linux, Manjaro, EndeavourOS, CachyOS | `nextgen-open-world-0.7.0-1-x86_64.pkg.tar.zst` | `sudo pacman -U nextgen-open-world-0.7.0-1-x86_64.pkg.tar.zst` |
 
 Then start **Next Gen Open World** from your app menu, or run `nextgen-open-world`. Old PCs can use the
 "Play with legacy graphics" entry in the right-click menu of the app icon.
 
 Arch users who prefer to build from source can run `makepkg -si` in [`packaging/arch`](packaging/arch).
+
+### Android
+
+Download `NextGenOpenWorld-0.7.0.apk` from **[Releases](https://github.com/n95460754/GTA/releases/latest)**, open it on
+your phone or tablet and allow "Install unknown apps" when Android asks. Needs Android 7.0 or newer and
+OpenGL ES 3 (almost every phone since 2016), 64-bit ARM or x86_64.
+
+The phone version has **on-screen touch controls**: a joystick appears wherever your left thumb touches,
+drag the right side of the screen to look around, and the buttons change between walking and driving
+(GAS, BRAKE, DRIFT, EXIT). Bluetooth controllers work too. Quality starts on Low to keep the phone cool;
+you can raise it in Settings.
+
+<p align="center">
+  <img src="Documentation/screenshots/18_android_touch_driving.jpg" width="49%" alt="Android touch controls while driving">
+  <img src="Documentation/screenshots/19_android_touch_on_foot.jpg" width="49%" alt="Android touch controls on foot">
+</p>
+
+### PlayStation 4 (jailbroken)
+
+On a PS4 that already runs PS4 Linux, install the **Arch package** above. See
+[Compatibility/PS4_HOMEBREW.md](Compatibility/PS4_HOMEBREW.md) for details and why there is no native `.pkg`.
 
 <a id="controls"></a>
 ## Controls
@@ -186,7 +207,7 @@ same photoreal artwork. See [ROADMAP.md](ROADMAP.md) for what comes next.
 | Windows 7 / 8 | Same build. Old GPUs switch to the legacy renderer automatically |
 | Windows XP / Vista (x86) | 32-bit build is provided; compatibility not verified yet |
 | Windows 95 / 98 / 2000 | Planned "Retro Edition" ([details](Compatibility/RETRO_EDITION.md)) |
-| PS4 homebrew | Not shipped ([why](Compatibility/PS4_HOMEBREW.md)) |
+| PS4 (jailbroken, running PS4 Linux) | Use the Arch package ([guide](Compatibility/PS4_HOMEBREW.md)) |
 
 The full matrix is in [PLATFORM_SUPPORT.md](PLATFORM_SUPPORT.md).
 

@@ -1,23 +1,33 @@
-# PlayStation 4 (jailbroken) homebrew: investigation
+# PlayStation 4 (jailbroken)
 
-**Decision: not implemented and not shipped.**
+## What works: PS4 Linux + the Arch package
 
-## Constraints from the brief
-- No dependence on proprietary Sony SDKs.
-- No bypassing of security protections.
-- Implement only if a technically and legally viable route exists.
+A PS4 is an x86_64 AMD computer (8-core Jaguar CPU, GCN GPU). If your console **already runs a
+PS4 Linux distribution** (the community distributions are Arch-based and ship Mesa with a driver for
+the PS4 GPU), the game's normal Linux build is the PS4 version. Install the same Arch package:
 
-## Findings
+```bash
+sudo pacman -U nextgen-open-world-0.7.0-1-x86_64.pkg.tar.zst
+```
+
+Then start **Next Gen Open World** from the menu. If the screen stays black or the frame rate is low,
+use the menu entry **Play with legacy graphics**, or start it with `nextgen-open-world --profile=low`.
+A DualShock 4 works through the controller support (SDL GameController).
+
+What was checked:
+- The binary uses only instructions the Jaguar CPU has (x86-64 baseline, no AVX2), checked by disassembly.
+- The Arch package was installed and run on Arch Linux (in a container, with software rendering).
+- **Not tested on a real PS4.** No console was available, so GPU driver behaviour and speed are unknown.
+
+We do not explain how to jailbreak a console or how to install Linux on it.
+
+## What is not provided: a native PS4 `.pkg`
+
 | Aspect | Situation |
 |---|---|
-| Toolchain | Open-source community toolchains (for example the LLVM-based OpenOrbis PS4 toolchain) can compile homebrew without Sony's SDK |
-| Running homebrew | Requires the console's security to have been bypassed first (a jailbreak). That conflicts with the "no bypassing security protections" rule, regardless of who performs it |
-| GPU access | The PS4 GPU is driven by Sony's proprietary GNM/GNMX libraries. Homebrew that renders with GPU acceleration usually loads proprietary system modules at runtime, which conflicts with "no proprietary Sony SDK" |
-| Hardware | 8-core Jaguar CPU, 8 GB GDDR5, GCN GPU. Performance would be fine for this game |
-| Testing | No console is available in this environment |
+| Toolchain | Open-source toolchains (e.g. OpenOrbis) can compile homebrew without Sony's SDK |
+| Graphics | Native rendering needs Sony's proprietary GNM libraries or system shader-compiler modules loaded at runtime: not open source, so we do not use them |
+| Testing | No console available: a `.pkg` would be shipped completely untested |
 
-## Conclusion
-There is no route that satisfies all three constraints at once. The codebase stays portable (C++17, no
-platform calls outside `Platform/`, and a renderer interface with a GL ES–like feature level). An
-independent community port would need only a new `Platform` and `Renderer` backend. We provide no
-jailbreak-related instructions or code.
+So a native `.pkg` would either depend on proprietary Sony code or be an untested file that might not
+start. PS4 Linux avoids both: it uses open-source drivers and the same tested Linux build.
