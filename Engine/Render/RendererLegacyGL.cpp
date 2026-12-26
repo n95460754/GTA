@@ -145,6 +145,13 @@ public:
             stats.chunksDrawn++;
         }
         dyn_.clear(); dynEmissive_.clear();
+        for (const MeshDraw& md : fp.meshes) {  // no model support on GL 1.1: draw a proxy box
+            BoxInstance b = md.xf;
+            Vec3 sz = meshNativeSize(md.mesh);
+            for (int r = 0; r < 3; r++) { float* row = r == 0 ? b.r0 : r == 1 ? b.r1 : b.r2; row[3] += row[1] * sz.y * 0.5f; row[0] *= sz.x; row[1] *= sz.y; row[2] *= sz.z; }
+            b.col[0] *= 0.55f; b.col[1] *= 0.55f; b.col[2] *= 0.55f;
+            appendBox(dyn_, b, false);
+        }
         for (const BoxInstance& b : dynamic) {
             int mat = (int)std::floor(b.col[3] + 0.0005f);
             appendBox(mat == MAT_EMISSIVE ? dynEmissive_ : dyn_, b, mat == MAT_EMISSIVE);

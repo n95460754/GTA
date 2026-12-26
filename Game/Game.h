@@ -71,6 +71,12 @@ private:
     void doSave();
     void doLoad();
     int selfTest(int seconds);
+    void rebuildMenu();
+    void menuInput(const Controls& c, const std::string& settingsPath);
+    void adjustSetting(const std::string& label, int dir, const std::string& settingsPath);
+    void newGame();
+    bool saveExists() const;
+    Screen settingsReturn_ = Screen::Title;
 
     std::unique_ptr<Platform> platform_;
     std::unique_ptr<Renderer> renderer_;

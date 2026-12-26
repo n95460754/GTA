@@ -21,6 +21,7 @@ struct Settings {
     int worldDetail = 2;
     bool legacyRenderer = false;
     bool textures = true, ssao = true;
+    float meshDistance = 110.f;
     // User preferences
     float mouseSensitivity = 1.0f;
     bool invertY = false;

@@ -29,7 +29,7 @@ struct VehicleSpec {
 };
 const VehicleSpec& vehicleSpec(VehicleClass c);
 
-enum class Driver : uint8_t { None, Player, Traffic, Police, Emergency };
+enum class Driver : uint8_t { None, Player, Traffic, Police, Emergency, Mission };
 
 struct VehicleControls {
     float throttle = 0, brake = 0, steer = 0;  // steer: -1 left .. +1 right

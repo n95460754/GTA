@@ -204,22 +204,104 @@ static std::string prompt(const std::string& s, bool pad) {
     return r;
 }
 
+void Hud::drawControls(UI2D& ui, const HudContext& ctx, float s) {
+    float W = (float)ctx.width, H = (float)ctx.height;
+    if (ctx.showControls) {
+        static const char* lines[] = {
+            "CONTROLS (KEYBOARD/MOUSE  |  GAMEPAD)",
+            "WASD MOVE / DRIVE           LEFT STICK, TRIGGERS",
+            "MOUSE LOOK                  RIGHT STICK",
+            "SHIFT SPRINT  SPACE JUMP    A",
+            "F ENTER / EXIT VEHICLE      Y",
+            "E INTERACT / SKIP DIALOGUE  X",
+            "LMB SHOOT  RMB AIM          RT / LT",
+            "SPACE HANDBRAKE  Q HORN     ",
+            "HELI: SPACE UP, CTRL DOWN   ",
+            "V CAMERA (1ST/3RD PERSON)   R3",
+            "C CINEMATIC CAMERA          DPAD UP",
+            "SPACE PARACHUTE (FREEFALL)  A",
+            "R RADIO STATION             DPAD RIGHT",
+            "T TAXI JOB (IN A TAXI)      DPAD LEFT",
+            "MENUS: ARROWS/ENTER/ESC     STICK/DPAD, A, B",
+            "M MAP   F3 STATS   F5 QUICKSAVE   F9 LOAD",
+            "ESC PAUSE MENU              START",
+        };
+        float y = H * 0.2f;
+        ui.rect(W * 0.5f - 200 * s, y - 10 * s, 400 * s, (float)(sizeof(lines) / sizeof(lines[0])) * 14 * s + 20 * s, Vec4(0, 0, 0, 0.8f));
+        for (const char* l : lines) { ui.text(W * 0.5f - 190 * s, y, l, s * 1.5f, kWhite); y += 14 * s; }
+    }
+}
+
+void Hud::drawMenu(UI2D& ui, const HudContext& ctx, float s, float top) {
+    float W = (float)ctx.width, H = (float)ctx.height;
+    ui.text(W * 0.5f, top, ctx.menuTitle, s * 5, kPink, 1);
+    for (int i = 0; i < (int)ctx.items.size(); i++) {
+        bool sel = i == ctx.menuIndex;
+        float y = top + 50 * s + i * 20 * s;
+        if (sel) ui.rect(W * 0.5f - 150 * s, y - 4 * s, 300 * s, 18 * s, Vec4(1, 0.4f, 0.75f, 0.25f));
+        const auto& it = ctx.items[i];
+        Vec4 c = sel ? kWhite : Vec4(1, 1, 1, 0.6f);
+        if (it.second.empty()) ui.text(W * 0.5f, y, it.first, s * 2, c, 1);
+        else {
+            ui.text(W * 0.5f - 140 * s, y, it.first, s * 1.8f, c, 0);
+            ui.text(W * 0.5f + 140 * s, y, sel ? "< " + it.second + " >" : it.second, s * 1.8f, sel ? kCyan : c, 2);
+        }
+    }
+    if (!ctx.saveStatus.empty()) ui.text(W * 0.5f, top + 60 * s + ctx.items.size() * 20 * s, ctx.saveStatus, s * 1.5f, kCyan, 1);
+    (void)H;
+}
+
 void Hud::draw(World& w, UI2D& ui, const HudContext& ctx) {
     float s = std::max(1.f, std::floor(ctx.height / 300.f));  // pixel scale for text
     float W = (float)ctx.width, H = (float)ctx.height;
 
-    if (ctx.screen == Screen::Title) {
-        ui.rect(0, 0, W, H, Vec4(0.02f, 0.0f, 0.05f, 0.35f));
+    if (ctx.screen == Screen::Title || ctx.screen == Screen::Credits || (ctx.screen == Screen::Settings && ctx.items.size() > 0 && false)) {
+        ui.rect(0, 0, W, H, Vec4(0.02f, 0.0f, 0.05f, 0.45f));
+        ui.rect(0, 0, W * 0.42f, H, Vec4(0.02f, 0.0f, 0.06f, 0.55f));
         float t = ctx.titleTime;
         float big = s * 3.f;
-        ui.text(W * 0.5f, H * 0.28f, "NEXT GEN OPEN WORLD", big + s, Vec4(1.f, 0.45f + 0.1f * std::sin(t * 2.f), 0.8f, 1), 1);
-        ui.text(W * 0.5f, H * 0.28f + 14 * big, "SOLMAR BAY", big, kCyan, 1);
-        ui.text(W * 0.5f, H * 0.62f, std::fmod(t, 1.2f) < 0.8f ? (ctx.gamepad ? "PRESS [A] OR [START]" : "PRESS ENTER TO START") : "", s * 2.f, kWhite, 1);
-        ui.text(W * 0.5f, H * 0.62f + 20 * s, "F9 TO LOAD YOUR SAVE    ESC TO QUIT", s * 1.5f, Vec4(1, 1, 1, 0.75f), 1);
-        ui.text(W * 0.5f, H - 16 * s, "ORIGINAL PROTOTYPE - CUSTOM TIDEWATER ENGINE", s, Vec4(1, 1, 1, 0.5f), 1);
+        ui.text(40 * s, H * 0.14f, "NEXT GEN", big + s, Vec4(1.f, 0.45f + 0.1f * std::sin(t * 2.f), 0.8f, 1), 0);
+        ui.text(40 * s, H * 0.14f + 30 * s, "OPEN WORLD", big + s, Vec4(1.f, 0.45f + 0.1f * std::sin(t * 2.f + 1.f), 0.8f, 1), 0);
+        ui.text(40 * s, H * 0.14f + 62 * s, "SOLMAR BAY", big - s, kCyan, 0);
+        if (ctx.screen == Screen::Title) {
+            for (int i = 0; i < (int)ctx.items.size(); i++) {
+                bool sel = i == ctx.menuIndex;
+                float y = H * 0.45f + i * 24 * s;
+                if (sel) ui.rect(32 * s, y - 5 * s, W * 0.3f, 22 * s, Vec4(1, 0.35f, 0.7f, 0.35f));
+                ui.text(42 * s, y, ctx.items[i].first, s * 2.2f, sel ? kWhite : Vec4(1, 1, 1, 0.65f), 0);
+            }
+            ui.text(40 * s, H - 30 * s, prompt("ARROWS / ENTER", ctx.gamepad) + (ctx.gamepad ? "   STICK / [A]" : ""), s * 1.3f, Vec4(1, 1, 1, 0.5f), 0);
+        } else {
+            static const char* credits[] = {
+                "A GAME BY THE NEXT GEN OPEN WORLD PROJECT", "", "ENGINE: TIDEWATER (CUSTOM C++17)",
+                "RENDERING: OPENGL 3.3 HDR / OPENGL 1.1 LEGACY", "PLATFORM LAYER: SDL2 (ZLIB LICENSE)",
+                "IMAGE DECODING: STB_IMAGE BY SEAN BARRETT (PUBLIC DOMAIN)", "",
+                "PHOTO-SCANNED TEXTURES AND 3D MODELS:", "POLY HAVEN - POLYHAVEN.COM (CC0)", "",
+                "MUSIC AND SOUND: SYNTHESIZED IN-ENGINE", "CITY, CHARACTERS AND STORY: ORIGINAL", "",
+                "NOT AFFILIATED WITH ROCKSTAR GAMES OR TAKE-TWO", "", "THANK YOU FOR PLAYING!"};
+            float y = H * 0.42f;
+            for (const char* l : credits) { ui.text(40 * s, y, l, s * 1.4f, Vec4(1, 1, 1, 0.85f), 0); y += 12 * s; }
+            ui.text(40 * s, H - 30 * s, prompt("ESC BACK", ctx.gamepad), s * 1.3f, Vec4(1, 1, 1, 0.5f), 0);
+        }
+        ui.text(W - 16 * s, H - 16 * s, "V0.5  ORIGINAL GAME - CUSTOM TIDEWATER ENGINE", s, Vec4(1, 1, 1, 0.45f), 2);
+        drawControls(ui, ctx, s);
         return;
     }
-
+    if (ctx.screen == Screen::Intro) {
+        float bar = H * 0.12f;
+        ui.rect(0, 0, W, bar, Vec4(0, 0, 0, 1)); ui.rect(0, H - bar, W, bar, Vec4(0, 0, 0, 1));
+        struct Cap { float t0, t1; const char* text; float scale; };
+        static const Cap caps[] = {{0.5f, 4.f, "CORALINA, USA", 2.5f}, {3.5f, 7.5f, "SOLMAR BAY", 5.f},
+                                   {7.5f, 11.f, "FIVE YEARS AFTER CAL REYES LEFT TOWN...", 2.f}, {10.5f, 14.f, "...HE'S BACK.", 3.f}};
+        for (const Cap& c : caps) {
+            float t = ctx.introTime;
+            if (t < c.t0 || t > c.t1) continue;
+            float a = std::min(clampf((t - c.t0) * 2.f, 0, 1), clampf((c.t1 - t) * 2.f, 0, 1));
+            ui.text(W * 0.5f, H * 0.46f, c.text, s * c.scale, Vec4(1, 1, 1, a), 1);
+        }
+        ui.text(W - 12 * s, H - bar * 0.5f - 3 * s, prompt("PRESS ENTER TO SKIP", ctx.gamepad), s, Vec4(1, 1, 1, 0.4f), 2);
+        return;
+    }
     if (w.cinematic && ctx.screen == Screen::Playing) {  // letterboxed film mode: no HUD clutter
         float bar = H * 0.11f;
         ui.rect(0, 0, W, bar, Vec4(0, 0, 0, 1)); ui.rect(0, H - bar, W, bar, Vec4(0, 0, 0, 1));
@@ -325,6 +407,25 @@ void Hud::draw(World& w, UI2D& ui, const HudContext& ctx) {
         ui.text(W * 0.5f, H * 0.62f - 12 * s, "BEING ARRESTED - RUN!", s * 1.5f, kWhite, 1);
     }
 
+    // Mission results card.
+    {
+        const auto& r = w.missions.result;
+        if (r.timer > 0 && ctx.screen == Screen::Playing) {
+            float a = clampf(r.timer, 0, 1);
+            float pw = 210 * s, ph = 120 * s, px = W * 0.5f - pw * 0.5f, py = H * 0.5f - 10 * s;
+            ui.rect(px, py, pw, ph, Vec4(0.03f, 0.01f, 0.08f, 0.85f * a));
+            ui.rect(px, py, pw, 3 * s, Vec4(1, 0.4f, 0.75f, a));
+            ui.text(W * 0.5f, py + 8 * s, r.title, s * 2, Vec4(1, 1, 1, a), 1);
+            static const char* medals[4] = {"", "BRONZE", "SILVER", "GOLD"};
+            Vec4 mc = r.medal == 3 ? Vec4(1, 0.82f, 0.2f, a) : r.medal == 2 ? Vec4(0.8f, 0.85f, 0.9f, a) : Vec4(0.85f, 0.5f, 0.25f, a);
+            int t = (int)r.time;
+            std::snprintf(buf, sizeof(buf), "TIME %d:%02d", t / 60, t % 60); ui.text(px + 12 * s, py + 30 * s, buf, s * 1.5f, Vec4(1, 1, 1, a));
+            std::snprintf(buf, sizeof(buf), "DAMAGE TAKEN %d", (int)r.damage); ui.text(px + 12 * s, py + 44 * s, buf, s * 1.5f, Vec4(1, 1, 1, a));
+            std::snprintf(buf, sizeof(buf), "MAX HEAT %d STARS", r.maxStars); ui.text(px + 12 * s, py + 58 * s, buf, s * 1.5f, Vec4(1, 1, 1, a));
+            ui.text(px + 12 * s, py + 72 * s, "REWARD " + money(r.reward), s * 1.5f, Vec4(0.45f, 0.95f, 0.5f, a));
+            ui.text(W * 0.5f, py + 92 * s, std::string("RATING: ") + medals[std::max(1, std::min(3, r.medal))], s * 2.2f, mc, 1);
+        }
+    }
     // Social feed (top right, under the weapon line).
     {
         float fy = 100 * s;
@@ -334,7 +435,7 @@ void Hud::draw(World& w, UI2D& ui, const HudContext& ctx) {
             float x = W - 16 * s - tw - 10 * s;
             ui.rect(x, fy, tw + 10 * s, 24 * s, Vec4(0.06f, 0.02f, 0.12f, 0.6f * a));
             ui.rect(x, fy, 2 * s, 24 * s, Vec4(1, 0.35f, 0.7f, a));
-            ui.text(x + 6 * s, fy + 3 * s, fpst.handle, s * 1.2f, Vec4(1, 0.45f, 0.8f, a));
+            ui.text(x + 6 * s, fy + 3 * s, fpst.handle.size() && fpst.handle[0] == '@' ? fpst.handle.substr(1) : fpst.handle, s * 1.2f, Vec4(1, 0.45f, 0.8f, a));
             ui.text(x + 6 * s, fy + 13 * s, fpst.text, s * 1.2f, Vec4(1, 1, 1, a));
             fy += 28 * s;
         }
@@ -380,46 +481,19 @@ void Hud::draw(World& w, UI2D& ui, const HudContext& ctx) {
         ui.text(W * 0.5f, H - 22 * s, buf, s, kGreen, 1);
     }
 
-    if (ctx.screen == Screen::Paused) {
-        ui.rect(0, 0, W, H, Vec4(0.02f, 0.0f, 0.06f, 0.6f));
-        ui.text(W * 0.5f, H * 0.18f, "PAUSED", s * 5, kPink, 1);
-        const auto& items = menuItems();
-        for (int i = 0; i < (int)items.size(); i++) {
-            std::string label = items[i];
-            if (i == 1) label = std::string("QUALITY: < ") + profileName(w.settings.profile) + " >";
-            bool sel = i == ctx.menuIndex;
-            float y = H * 0.34f + i * 22 * s;
-            if (sel) ui.rect(W * 0.5f - 110 * s, y - 4 * s, 220 * s, 20 * s, Vec4(1, 0.4f, 0.75f, 0.25f));
-            ui.text(W * 0.5f, y, label, s * 2, sel ? kWhite : Vec4(1, 1, 1, 0.6f), 1);
+    if (ctx.screen == Screen::Paused || ctx.screen == Screen::Settings) {
+        ui.rect(0, 0, W, H, Vec4(0.02f, 0.0f, 0.06f, 0.65f));
+        drawMenu(ui, ctx, s, H * 0.18f);
+        if (ctx.screen == Screen::Paused) {
+            int total = 0;
+            for (const MissionDef& d : w.missions.defs) total += !d.repeatable;
+            std::snprintf(buf, sizeof(buf), "STORY %d/%d   MONEY %s   DAY %d", w.missions.storyCompleted(), total, money(w.player.money).c_str(), w.env.day);
+            ui.text(W * 0.5f, H - 30 * s, buf, s * 1.5f, Vec4(1, 1, 1, 0.7f), 1);
+        } else {
+            ui.text(W * 0.5f, H - 30 * s, prompt("LEFT / RIGHT TO CHANGE    ESC BACK", ctx.gamepad), s * 1.5f, Vec4(1, 1, 1, 0.6f), 1);
         }
-        if (!ctx.saveStatus.empty()) ui.text(W * 0.5f, H * 0.34f + 7 * 22 * s, ctx.saveStatus, s * 1.5f, kCyan, 1);
-        std::snprintf(buf, sizeof(buf), "STORY %d/5   MONEY %s   DAY %d", w.missions.storyCompleted(), money(w.player.money).c_str(), w.env.day);
-        ui.text(W * 0.5f, H - 30 * s, buf, s * 1.5f, Vec4(1, 1, 1, 0.7f), 1);
     }
-    if (ctx.showControls) {
-        static const char* lines[] = {
-            "CONTROLS (KEYBOARD/MOUSE  |  GAMEPAD)",
-            "WASD MOVE / DRIVE           LEFT STICK, TRIGGERS",
-            "MOUSE LOOK                  RIGHT STICK",
-            "SHIFT SPRINT  SPACE JUMP    A",
-            "F ENTER / EXIT VEHICLE      Y",
-            "E INTERACT / SKIP DIALOGUE  X",
-            "LMB SHOOT  RMB AIM          RT / LT",
-            "SPACE HANDBRAKE  Q HORN     ",
-            "HELI: SPACE UP, CTRL DOWN   ",
-            "V CAMERA (1ST/3RD PERSON)   R3",
-            "C CINEMATIC CAMERA          DPAD UP",
-            "SPACE PARACHUTE (FREEFALL)  A",
-            "R RADIO STATION             DPAD RIGHT",
-            "T TAXI JOB (IN A TAXI)      DPAD LEFT",
-            "MENUS: ARROWS/ENTER/ESC     STICK/DPAD, A, B",
-            "M MAP   F3 STATS   F5 QUICKSAVE   F9 LOAD",
-            "ESC PAUSE MENU              START",
-        };
-        float y = H * 0.2f;
-        ui.rect(W * 0.5f - 200 * s, y - 10 * s, 400 * s, (float)(sizeof(lines) / sizeof(lines[0])) * 14 * s + 20 * s, Vec4(0, 0, 0, 0.8f));
-        for (const char* l : lines) { ui.text(W * 0.5f - 190 * s, y, l, s * 1.5f, kWhite); y += 14 * s; }
-    }
+    drawControls(ui, ctx, s);
 }
 
 }  // namespace tw

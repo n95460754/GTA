@@ -80,6 +80,7 @@ public:
     std::vector<RoadNode> nodes;
     std::vector<BoxInstance> instances;
     std::vector<StaticChunk> chunks;
+    std::vector<std::vector<MeshDraw>> cellMeshes;  // photo-scanned props per city cell (G*G)
     std::vector<POI> pois;
     std::vector<Vec3> lamps;            // light positions (top of lamp)
     std::vector<PointLight> neons;      // colored glow from signs

@@ -8,7 +8,7 @@
 <a href="https://github.com/n95460754/GTA/releases/latest"><img src="Documentation/media/btn-windows32.svg" alt="Download for Windows (32-bit)" width="230"></a>
 <a href="BUILDING.md"><img src="Documentation/media/btn-linux.svg" alt="Build on Linux" width="230"></a>
 
-![version](https://img.shields.io/badge/version-0.4.0-ee3f7c?style=flat-square&labelColor=160a2e)
+![version](https://img.shields.io/badge/version-0.5.0-ee3f7c?style=flat-square&labelColor=160a2e)
 ![platforms](https://img.shields.io/badge/platforms-Windows%20%7C%20Linux-7c3fd6?style=flat-square&labelColor=160a2e)
 ![engine](https://img.shields.io/badge/engine-custom%20C%2B%2B17-f58a2e?style=flat-square&labelColor=160a2e)
 ![graphics](https://img.shields.io/badge/graphics-OpenGL%203.3%20%2B%201.1-5fb3ff?style=flat-square&labelColor=160a2e)
@@ -49,6 +49,14 @@
 <tr>
 <td valign="top"><img src="Documentation/screenshots/11_cinematic_convertible.jpg" alt="Cinematic camera following a convertible"><br><b>Cinematic camera</b><br>Press C (D-pad up) for letterboxed film shots that cut between angles, made for cruising the Strip in a convertible.</td>
 <td valign="top"><img src="Documentation/screenshots/13_marsh_alligators.jpg" alt="Alligators in a marsh pond"><br><b>Wildlife and the social feed</b><br>Seagulls over the coast, pigeons downtown and alligators in the marsh. A city social feed reacts to your chases, robberies, heists and stunts.</td>
+</tr>
+</table>
+
+<table>
+<tr>
+<td width="33%" valign="top"><img src="Documentation/screenshots/14_main_menu.jpg" alt="Main menu"><br><b>Main menu</b></td>
+<td width="33%" valign="top"><img src="Documentation/screenshots/15_intro_flyover.jpg" alt="Intro fly-in over Solmar Bay"><br><b>Intro fly-in</b></td>
+<td width="33%" valign="top"><img src="Documentation/screenshots/16_mission_results.jpg" alt="Mission results card"><br><b>Mission results and ratings</b></td>
 </tr>
 </table>
 
@@ -99,25 +107,11 @@ sudo apt install build-essential cmake ninja-build libsdl2-dev libgl1-mesa-dev
 | Quick save / load / FPS stats | F5 / F9 / F3 | — |
 
 <a id="story"></a>
-### Controllers
-
-Xbox, PlayStation, Switch Pro and most other USB/Bluetooth gamepads work with no setup and can be
-plugged in while playing:
-
-- analog throttle and brake on the triggers
-- smooth right-stick camera with a precision curve
-- gentle aim assist when aiming with a controller
-- **vibration** on crashes, gunshots, explosions, thunder, taking damage, off-road driving and handbrake
-  turns
-- menus work fully with the stick, D-pad, A and B
-- on-screen prompts switch to controller buttons automatically
-
-Turn vibration off with `vibration=0` in `settings.ini`.
-
 ## Story
 
-Cal Reyes comes back to Solmar Bay after five years. Marisol Vega, who runs the Sunrise Diner on the Ocean
-Strip, has work for him.
+Cal Reyes comes back to Solmar Bay after five years away. The game starts with a fly-in intro over the city.
+
+**Act 1: Homecoming**
 
 | # | Mission | What you do |
 |---|---|---|
@@ -127,14 +121,33 @@ Strip, has work for him.
 | 4 | Neon Nights | Win a street race down the Strip (night only) |
 | 5 | Island Run | Cross the causeway and race a speedboat back to the port |
 
-There is also a taxi job, a Runway Sprint time trial and shops all over the map. The full design is in
-[Documentation/GAME_DESIGN.md](Documentation/GAME_DESIGN.md).
+**Act 2: Crane Holdings.** Nia Torres joins the crew to take down a corrupt developer.
+
+| # | Mission | What you do |
+|---|---|---|
+| 6 | Register Run | Hold up a gas station, grab the cash, lose the cops |
+| 7 | Tailgate | Tail a courier van across town without losing it or getting spotted |
+| 8 | Armored Hours | Break open a cash truck, collect every bag, lie low at the motel |
+| 9 | Leap of Faith | Fly a helicopter above 200 m, jump, and land your parachute in the zone |
+| 10 | Crane Falls | Destroy Crane's SUV, survive a 4-star manhunt, escape |
+
+Every mission ends with a **results card**: time, damage taken, top heat level, reward, and a
+gold/silver/bronze rating. The game **autosaves** after each one. Side activities include taxi fares,
+the Runway Sprint, shop hold-ups and cash-truck heists.
+
+### A complete game frame
+- Main menu: Continue, New Game, Settings, Controls, Credits, Quit
+- Settings: quality profile, volume, look sensitivity, invert, vibration, textures, ambient occlusion,
+  fullscreen, FPS counter
+- Pause menu: save, load, settings, quit to title
 
 <a id="graphics"></a>
 ## Graphics
 
 The modern renderer (OpenGL 3.3) uses:
 
+- **Photo-scanned 3D models** (CC0, Poly Haven): cast-iron street lamps, benches, trash cans, fire hydrants,
+  barrels, trash bags, planters, ferns, café table sets and penthouse furniture
 - **Photo-scanned PBR textures** (CC0, from [Poly Haven](https://polyhaven.com)): asphalt, paving, sand,
   grass, stucco, plaster, brick, concrete, metal, bark and roof tiles, each with color, normal and
   roughness maps

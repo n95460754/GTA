@@ -6,7 +6,7 @@
 
 namespace tw {
 
-enum class Screen { Title, Playing, Paused, Map };
+enum class Screen { Title, Playing, Paused, Map, Settings, Credits, Intro };
 
 struct HudContext {
     Screen screen = Screen::Playing;
@@ -21,6 +21,9 @@ struct HudContext {
     std::string saveStatus;
     float titleTime = 0;
     bool gamepad = false;   // show controller button prompts
+    std::string menuTitle;
+    std::vector<std::pair<std::string, std::string>> items;  // label, value
+    float introTime = 0;
 };
 
 class Hud {
@@ -29,6 +32,8 @@ public:
     static const std::vector<std::string>& menuItems();
 
 private:
+    void drawControls(UI2D& ui, const HudContext& ctx, float s);
+    void drawMenu(UI2D& ui, const HudContext& ctx, float s, float top);
     void drawMinimap(World& w, UI2D& ui, float x, float y, float size, float scale);
     void drawBigMap(World& w, UI2D& ui, const HudContext& ctx);
     void drawWorldText(World& w, UI2D& ui, const HudContext& ctx, float s);

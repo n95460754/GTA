@@ -116,6 +116,7 @@ public:
 
         cacheUniforms();
         loadTextureLayers(platform);
+        loadMeshes(platform);
         std::printf("[render] OpenGL 3.3 renderer: %s / %s\n", (const char*)glGetString(GL_RENDERER), (const char*)glGetString(GL_VERSION));
         return true;
     }
@@ -195,6 +196,9 @@ public:
                 drawRange(staticVbo_, c.first, c.majorCount + (d < 260.f ? (c.totalCount - c.majorCount) : 0));
             }
             drawRange(dynVbo_, 0, (int)dynamic.size());
+            uploadMeshInstances(fp);
+            drawMeshes(false);
+            glBindVertexArray(vao_);
             glDisable(GL_POLYGON_OFFSET_FILL);
         }
 
@@ -239,6 +243,8 @@ public:
             stats.chunksDrawn++;
         }
         drawRange(dynVbo_, 0, (int)dynamic.size());
+        if (!shadows) uploadMeshInstances(fp);
+        drawMeshes(true);
 
         // ---- Post ----
         glDisable(GL_DEPTH_TEST);
@@ -494,6 +500,126 @@ private:
     GLuint shadowFbo_ = 0, shadowTex_ = 0;
     int shadowRes_ = 0, staticCount_ = 0;
     RenderTarget hdr_, bloomA_, bloomB_, ssao_;
+    // ---- Photo-scanned model library ----
+    struct SubMesh { int firstIndex = 0, indexCount = 0, layer = 0; bool cutout = false; };
+    struct MeshEntry { std::vector<SubMesh> subs; int instFirst = 0, instCount = 0; };
+    MeshEntry meshes_[MESH_COUNT];
+    GLuint meshVao_ = 0, meshVbo_ = 0, meshIbo_ = 0, meshInstVbo_ = 0, meshTex_ = 0;
+    bool meshesLoaded_ = false;
+    std::vector<BoxInstance> meshInst_;
+
+    void loadMeshes(Platform* platform) {
+        std::string base = platform->basePath();
+        const std::string candidates[] = {base + "Assets/Models/", base + "../Assets/Models/", base + "../../Assets/Models/",
+                                          base + "../../../Assets/Models/", "Assets/Models/", "../../Assets/Models/"};
+        std::string dir;
+        for (const std::string& c : candidates) { std::ifstream f(c + std::string(meshFileName(0)) + ".mesh", std::ios::binary); if (f) { dir = c; break; } }
+        if (dir.empty()) { std::printf("[render] model library not found; props use proxy boxes\n"); return; }
+        std::vector<float> verts;
+        std::vector<uint32_t> idx;
+        std::vector<std::string> texFiles;
+        for (int id = 0; id < MESH_COUNT; id++) {
+            std::ifstream f(dir + meshFileName(id) + ".mesh", std::ios::binary);
+            if (!f) { std::printf("[render] missing model %s\n", meshFileName(id)); return; }
+            char magic[4]; uint32_t n; float bb[6];
+            f.read(magic, 4); f.read((char*)&n, 4); f.read((char*)bb, 24);
+            if (std::memcmp(magic, "NGM1", 4) != 0) return;
+            for (uint32_t s = 0; s < n; s++) {
+                char tex[64]; uint32_t hdr[3];
+                f.read(tex, 64); f.read((char*)hdr, 12);
+                uint32_t base = (uint32_t)(verts.size() / 8);
+                size_t v0 = verts.size(), i0 = idx.size();
+                verts.resize(v0 + hdr[1] * 8); idx.resize(i0 + hdr[2]);
+                f.read((char*)&verts[v0], hdr[1] * 32); f.read((char*)&idx[i0], hdr[2] * 4);
+                for (size_t k = i0; k < idx.size(); k++) idx[k] += base;
+                SubMesh sm; sm.firstIndex = (int)i0; sm.indexCount = (int)hdr[2]; sm.layer = (int)texFiles.size(); sm.cutout = hdr[0] & 1;
+                tex[63] = 0;
+                texFiles.push_back(dir + tex);
+                meshes_[id].subs.push_back(sm);
+            }
+            if (!f) { std::printf("[render] corrupt model %s\n", meshFileName(id)); return; }
+        }
+        const int T = 512;
+        glGenTextures(1, &meshTex_);
+        glBindTexture(GL_TEXTURE_2D_ARRAY, meshTex_);
+        glTexImage3D(GL_TEXTURE_2D_ARRAY, 0, GL_SRGB8_ALPHA8, T, T, (GLsizei)texFiles.size(), 0, GL_RGBA, GL_UNSIGNED_BYTE, nullptr);
+        for (size_t L = 0; L < texFiles.size(); L++) {
+            int w, h, c;
+            unsigned char* px = stbi_load(texFiles[L].c_str(), &w, &h, &c, 4);
+            if (!px || w != T || h != T) { if (px) stbi_image_free(px); std::printf("[render] bad model texture %s\n", texFiles[L].c_str()); continue; }
+            glTexSubImage3D(GL_TEXTURE_2D_ARRAY, 0, 0, 0, (GLint)L, T, T, 1, GL_RGBA, GL_UNSIGNED_BYTE, px);
+            stbi_image_free(px);
+        }
+        glGenerateMipmap(GL_TEXTURE_2D_ARRAY);
+        glTexParameteri(GL_TEXTURE_2D_ARRAY, GL_TEXTURE_MIN_FILTER, GL_LINEAR_MIPMAP_LINEAR);
+        glTexParameteri(GL_TEXTURE_2D_ARRAY, GL_TEXTURE_MAG_FILTER, GL_LINEAR);
+        glGenVertexArrays(1, &meshVao_);
+        glBindVertexArray(meshVao_);
+        glGenBuffers(1, &meshVbo_);
+        glBindBuffer(GL_ARRAY_BUFFER, meshVbo_);
+        glBufferData(GL_ARRAY_BUFFER, verts.size() * 4, verts.data(), GL_STATIC_DRAW);
+        glEnableVertexAttribArray(0); glVertexAttribPointer(0, 3, GL_FLOAT, GL_FALSE, 32, (void*)0);
+        glEnableVertexAttribArray(1); glVertexAttribPointer(1, 3, GL_FLOAT, GL_FALSE, 32, (void*)12);
+        glEnableVertexAttribArray(6); glVertexAttribPointer(6, 2, GL_FLOAT, GL_FALSE, 32, (void*)24);
+        glGenBuffers(1, &meshIbo_);
+        glBindBuffer(GL_ELEMENT_ARRAY_BUFFER, meshIbo_);
+        glBufferData(GL_ELEMENT_ARRAY_BUFFER, idx.size() * 4, idx.data(), GL_STATIC_DRAW);
+        for (int i = 2; i <= 5; i++) { glEnableVertexAttribArray(i); glVertexAttribDivisor(i, 1); }
+        glGenBuffers(1, &meshInstVbo_);
+        glBindVertexArray(0);
+        meshesLoaded_ = true;
+        std::printf("[render] loaded %d photo-scanned models (%zu triangles, %zu textures)\n", (int)MESH_COUNT, idx.size() / 3, texFiles.size());
+    }
+
+    void uploadMeshInstances(const FrameParams& fp) {
+        for (MeshEntry& m : meshes_) m.instCount = 0;
+        if (!meshesLoaded_) return;
+        for (const MeshDraw& d : fp.meshes) if (d.mesh >= 0 && d.mesh < MESH_COUNT) meshes_[d.mesh].instCount++;
+        int off = 0;
+        for (MeshEntry& m : meshes_) { m.instFirst = off; off += m.instCount; m.instCount = 0; }
+        meshInst_.resize(off);
+        for (const MeshDraw& d : fp.meshes) {
+            if (d.mesh < 0 || d.mesh >= MESH_COUNT) continue;
+            MeshEntry& m = meshes_[d.mesh];
+            meshInst_[m.instFirst + m.instCount++] = d.xf;
+        }
+        glBindBuffer(GL_ARRAY_BUFFER, meshInstVbo_);
+        glBufferData(GL_ARRAY_BUFFER, std::max<size_t>(1, meshInst_.size()) * sizeof(BoxInstance), nullptr, GL_STREAM_DRAW);
+        if (!meshInst_.empty()) glBufferSubData(GL_ARRAY_BUFFER, 0, meshInst_.size() * sizeof(BoxInstance), meshInst_.data());
+    }
+
+    void drawMeshes(bool mainPass) {
+        if (!meshesLoaded_ || meshInst_.empty()) return;
+        GLint prog = 0;
+        glGetIntegerv(GL_CURRENT_PROGRAM, &prog);
+        bool box = (GLuint)prog == progBox_;
+        GLint lMode = box ? glGetUniformLocation(progBox_, "uMeshMode") : -1, lLayer = box ? glGetUniformLocation(progBox_, "uMeshLayer") : -1;
+        GLint lCut = box ? glGetUniformLocation(progBox_, "uMeshCutout") : -1;
+        if (box) {
+            glActiveTexture(GL_TEXTURE6);
+            glBindTexture(GL_TEXTURE_2D_ARRAY, meshTex_);
+            glUniform1i(glGetUniformLocation(progBox_, "uMeshArr"), 6);
+            glActiveTexture(GL_TEXTURE0);
+            glUniform1i(lMode, 1);
+        }
+        glDisable(GL_CULL_FACE);
+        glBindVertexArray(meshVao_);
+        glBindBuffer(GL_ARRAY_BUFFER, meshInstVbo_);
+        for (const MeshEntry& m : meshes_) {
+            if (!m.instCount) continue;
+            size_t base = (size_t)m.instFirst * sizeof(BoxInstance);
+            for (int i = 0; i < 4; i++) glVertexAttribPointer(2 + i, 4, GL_FLOAT, GL_FALSE, sizeof(BoxInstance), (void*)(base + i * 16));
+            for (const SubMesh& s : m.subs) {
+                if (box) { glUniform1f(lLayer, (float)s.layer); glUniform1i(lCut, s.cutout ? 1 : 0); }
+                glDrawElementsInstanced(GL_TRIANGLES, s.indexCount, GL_UNSIGNED_INT, (void*)((size_t)s.firstIndex * 4), m.instCount);
+                stats.drawCalls++;
+                stats.instances += m.instCount;
+            }
+        }
+        if (box) glUniform1i(lMode, 0);
+        if (mainPass) glEnable(GL_CULL_FACE);
+        glBindVertexArray(vao_);
+    }
     GLuint progSsao_ = 0;
     static constexpr int kLayers = 12;
     GLuint albedoArr_ = 0, normalArr_ = 0, roughArr_ = 0;

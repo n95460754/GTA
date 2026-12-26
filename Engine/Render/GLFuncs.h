@@ -52,7 +52,8 @@ bool loadGLFunctions(Platform* p);  // returns false if any GL 3.3 entry point i
     X(PFNGLDRAWBUFFERSPROC, glDrawBuffers)                                \
     X(PFNGLTEXIMAGE3DPROC, glTexImage3D)                                  \
     X(PFNGLTEXSUBIMAGE3DPROC, glTexSubImage3D)                            \
-    X(PFNGLGENERATEMIPMAPPROC, glGenerateMipmap)
+    X(PFNGLGENERATEMIPMAPPROC, glGenerateMipmap)                          \
+    X(PFNGLDRAWELEMENTSINSTANCEDPROC, glDrawElementsInstanced)
 
 #define TW_GL_DECLARE(type, name) extern type p_##name;
 TW_GL_FUNCS(TW_GL_DECLARE)
@@ -103,3 +104,4 @@ TW_GL_FUNCS(TW_GL_DECLARE)
 #define glTexImage3D tw::p_glTexImage3D
 #define glTexSubImage3D tw::p_glTexSubImage3D
 #define glGenerateMipmap tw::p_glGenerateMipmap
+#define glDrawElementsInstanced tw::p_glDrawElementsInstanced

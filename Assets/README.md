@@ -6,6 +6,10 @@ Geometry, music and sound are generated procedurally. Surfaces use **photo-scann
 [Textures/CREDITS.md](Textures/CREDITS.md) and can be re-downloaded with `Tools/fetch_textures.py`.
 If the folder is missing, the game falls back to procedural materials.
 
+Props near the player use **photo-scanned 3D models** from Poly Haven (CC0), converted to the engine's
+`.mesh` format by `Tools/fetch_models.py`. See [Models/CREDITS.md](Models/CREDITS.md). The legacy GL 1.1
+renderer draws them as simple boxes.
+
 Procedural parts:
 
 | Asset type | Source |

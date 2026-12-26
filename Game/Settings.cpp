@@ -23,18 +23,23 @@ void Settings::applyProfile(QualityProfile p) {
     ssao = p == QualityProfile::Ultra || p == QualityProfile::High || p == QualityProfile::Medium;
     switch (p) {
         case QualityProfile::Ultra:
+            meshDistance = 170.f;
             drawDistance = 1500; lodDistance = 650; shadows = true; shadowRes = 4096; bloom = true; renderScale = 1.0f;
             maxTraffic = 60; maxPeds = 80; maxLights = 32; worldDetail = 3; break;
         case QualityProfile::High:
+            meshDistance = 120.f;
             drawDistance = 1100; lodDistance = 420; shadows = true; shadowRes = 2048; bloom = true; renderScale = 1.0f;
             maxTraffic = 45; maxPeds = 60; maxLights = 24; worldDetail = 2; break;
         case QualityProfile::Medium:
+            meshDistance = 90.f;
             drawDistance = 750; lodDistance = 300; shadows = true; shadowRes = 1536; bloom = true; renderScale = 0.85f;
             maxTraffic = 30; maxPeds = 40; maxLights = 16; worldDetail = 2; break;
         case QualityProfile::Low:
+            meshDistance = 60.f;
             drawDistance = 480; lodDistance = 200; shadows = false; shadowRes = 1024; bloom = false; renderScale = 0.7f;
             maxTraffic = 18; maxPeds = 24; maxLights = 8; worldDetail = 1; break;
         case QualityProfile::Legacy:
+            meshDistance = 50.f;
             drawDistance = 380; lodDistance = 150; shadows = false; shadowRes = 512; bloom = false; renderScale = 1.0f;
             maxTraffic = 10; maxPeds = 12; maxLights = 0; worldDetail = 0; legacyRenderer = true; textures = false; dynamicResolution = false; break;
         default: break;

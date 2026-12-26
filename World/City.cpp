@@ -222,6 +222,7 @@ struct CellOut {
     std::vector<PointLight> neons;
     std::vector<ParkSpot> parking;
     std::vector<WaterRect> ponds;
+    std::vector<MeshDraw> meshes;
     float maxY = 1.f;
 };
 
@@ -328,12 +329,24 @@ struct Builder {
         }
         o.cols.push_back({base - Vec3(0.3f, 0, 0.3f), base + Vec3(0.3f, h, 0.3f), COL_SOLID | COL_PROP});
     }
+    // Photo-scanned model instance (origin at the model's bottom centre). Optional AABB collider.
+    void mesh(int id, const Vec3& pos, float yaw, float scale, bool collide, const Vec3& tint = Vec3(1, 1, 1)) {
+        MeshDraw d;
+        d.mesh = id;
+        d.xf = makeBox(pos, Vec3(scale, scale, scale), yaw, Vec4(tint.x, tint.y, tint.z, matCode(MAT_STD)));
+        o.meshes.push_back(d);
+        if (collide) {
+            Vec3 s = meshNativeSize(id) * scale;
+            float ca = std::fabs(std::cos(yaw)), sa = std::fabs(std::sin(yaw));
+            Vec3 h(s.x * 0.5f * ca + s.z * 0.5f * sa, s.y * 0.5f, s.x * 0.5f * sa + s.z * 0.5f * ca);
+            Vec3 c = pos + Vec3(0, h.y, 0);
+            o.cols.push_back({c - h, c + h, (uint16_t)(COL_SOLID | COL_PROP)});
+        }
+    }
     void lampPost(const Vec3& base, float yawToRoad) {
-        Vec3 f = forwardFromYaw(yawToRoad);
-        prop(base + Vec3(0, 3.5f, 0), Vec3(0.2f, 7.f, 0.2f), 0, C(0.25f, 0.27f, 0.3f, MAT_METAL), true);
-        prop(base + Vec3(0, 7.f, 0) + f * 0.9f, Vec3(0.15f, 0.15f, 1.9f), yawToRoad, C(0.25f, 0.27f, 0.3f, MAT_METAL));
-        prop(base + Vec3(0, 6.85f, 0) + f * 1.8f, Vec3(0.5f, 0.2f, 0.7f), yawToRoad, C(0.3f, 0.3f, 0.3f, MAT_METAL));
-        o.lamps.push_back(base + Vec3(0, 6.6f, 0) + f * 1.8f);
+        mesh(MESH_LAMP, base, yawToRoad + PI * 0.5f, 1.8f, false);
+        o.cols.push_back({base - Vec3(0.2f, 0, 0.2f), base + Vec3(0.2f, 7.f, 0.2f), COL_SOLID | COL_PROP});
+        o.lamps.push_back(base + Vec3(0, 6.4f, 0));
     }
     void neonStrip(const Vec3& c, const Vec3& s, const Vec3& col, bool light) {
         o.major.push_back(makeBox(c, s, 0, Vec4(col.x, col.y, col.z, matCode(MAT_EMISSIVE))));
@@ -378,6 +391,11 @@ void genDowntown(Builder& b, float bx0, float bz0, float bs, float falloff, uint
         }
         for (int i = 0; i < 3; i++)
             b.prop(Vec3(cx + rng.range(-tw * 0.3f, tw * 0.3f), ht + 1.2f, cz + rng.range(-td * 0.3f, td * 0.3f)), Vec3(3, 2.4f, 2.5f), 0, C(0.55f, 0.56f, 0.58f, MAT_METAL));
+        for (int i = -1; i <= 1; i += 2) {  // planters with ferns flanking the entrance
+            Vec3 p(cx - w * 0.5f - 1.2f, City::LAND_Y, cz + i * 3.f);
+            b.mesh(MESH_PLANTER, p, PI * 0.5f, 1.3f, true);
+            b.mesh(MESH_FERN, p + Vec3(0, 0.5f, 0), rng.range(0, TAU), 0.55f, false);
+        }
     };
     (void)h;
     if (rng.chance(0.35f)) {
@@ -421,6 +439,10 @@ void genOceanStrip(Builder& b, float bx0, float bz0, float bs, int cx, int cz) {
         // Awning and cafe tables on the sidewalk.
         Vec3 aw = kPastels[rng.irange(0, 7)];
         b.prop(Vec3(bx0 + bs + 1.5f, 3.2f, zc), Vec3(3.2f, 0.25f, width * 0.6f), 0, C(aw.x * 0.9f, aw.y * 0.7f, aw.z * 0.7f, MAT_STD));
+        if (rng.chance(0.6f))
+            for (int t = -1; t <= 1; t += 2) b.mesh(MESH_CAFE_SET, Vec3(bx0 + bs + 1.4f, City::LAND_Y, zc + t * width * 0.18f), rng.range(-0.3f, 0.3f), 0.9f, true);
+        b.mesh(MESH_PLANTER, Vec3(bx0 + bs - 0.2f, City::LAND_Y, zc - width * 0.42f), PI * 0.5f, 1.2f, true);
+        b.mesh(MESH_FERN, Vec3(bx0 + bs - 0.2f, City::LAND_Y + 0.4f, zc - width * 0.42f), rng.range(0, TAU), 0.5f, false);
     }
     // West row: smaller shops/apartments.
     for (int k = 0; k < 3; k++) {
@@ -473,6 +495,7 @@ void genHouses(Builder& b, float bx0, float bz0, float bs, bool big, District d)
         Vec3 pp = Vec3(cx, City::LAND_Y, cz) + f * off + r * ((rotated ? s.z : s.x) * 0.25f);
         b.o.parking.push_back({pp, yawFront + PI * (rng.chance(0.5f) ? 1.f : 0.f), d});
         b.prop(pp + Vec3(0, 0.02f, 0), Vec3(3.5f, 0.03f, 6.f), yawFront, C(0.55f, 0.55f, 0.55f, MAT_SIDEWALK));
+        if (rng.chance(0.3f)) b.mesh(MESH_TRASHBAG, pp + r * 2.6f + f * 2.f, rng.range(0, TAU), 1.f, false);
         if (rng.chance(0.35f)) {
             Vec3 pc = Vec3(cx, 0.16f, cz) - f * (off + 1.5f);
             b.prop(pc, Vec3(5.f, 0.05f, 3.f), yawFront, Vec4(0.1f, 0.45f, 0.6f, matCode(MAT_WATER)));
@@ -512,6 +535,10 @@ void genPort(Builder& b, float bx0, float bz0, float bs, bool waterside) {
         b.majorBox(Vec3(x + 18.f, 37.f, z), Vec3(48.f, 1.6f, 2.5f), 0, C(cc.x, cc.y, cc.z, MAT_METAL));
         b.majorBox(Vec3(x - 2.f, 39.f, z), Vec3(4.f, 3.f, 4.f), 0, C(0.9f, 0.9f, 0.9f, MAT_STD));
     }
+    for (int k = 0; k < 6; k++) {
+        Vec3 p(bx0 + rng.range(2.f, bs - 2.f), City::LAND_Y, bz0 + bs - rng.range(1.f, 4.f));
+        b.mesh(rng.chance(0.75f) ? MESH_BARREL : MESH_TRASHBAG, p, rng.range(0, TAU), 1.f, true, rng.chance(0.5f) ? Vec3(1, 1, 1) : Vec3(0.6f, 0.75f, 1.f));
+    }
     int rows = 4;
     for (int rr = 0; rr < rows; rr++)
         for (int k = 0; k < 6; k++) {
@@ -539,6 +566,9 @@ void genIndustrial(Builder& b, float bx0, float bz0, float bs) {
         b.prop(Vec3(bx0 + bs - 8.f, h - 1.f, bz0 + 10.f), Vec3(3.3f, 1.f, 3.3f), 0, C(0.9f, 0.9f, 0.9f, MAT_STD));
     }
     for (int i = 0; i < 2; i++) b.building(Vec3(bx0 + bs - 10.f, 4.1f, bz0 + bs - 12.f - i * 11.f), Vec3(9.f, 8.f, 9.f), C(0.88f, 0.88f, 0.86f, MAT_METAL));
+    for (int k = 0; k < 8; k++)
+        b.mesh(MESH_BARREL, Vec3(bx0 + 4.f + (k % 4) * 0.7f, City::LAND_Y, bz0 + bs - 3.f - (k / 4) * 0.7f), rng.range(0, TAU), 1.f, true);
+    b.mesh(MESH_TRASHCAN, Vec3(bx0 + 8.f, City::LAND_Y, bz0 + bs - 2.f), 0, 1.f, true);
 }
 
 void genSwamp(Builder& b, float bx0, float bz0, float bs, int detail) {
@@ -729,15 +759,14 @@ void City::generate(uint32_t seedIn, int detail, StaticWorld& col, int threads) 
                         Vec3 sw = mid + along3 + across * (ROAD_HALF + 2.6f) + Vec3(0, LAND_Y, 0);
                         float r = rng.f();
                         float faceRoad = yawFromDir(-across);
-                        if (r < 0.25f) {  // bench
-                            b.prop(sw + Vec3(0, 0.45f, 0), Vec3(1.8f, 0.08f, 0.5f), faceRoad + PI * 0.5f, C(0.45f, 0.3f, 0.2f, MAT_STD));
-                            b.prop(sw + Vec3(0, 0.75f, 0) - across * 0.25f, Vec3(1.8f, 0.5f, 0.08f), faceRoad + PI * 0.5f, C(0.45f, 0.3f, 0.2f, MAT_STD));
-                            b.prop(sw + Vec3(0, 0.22f, 0), Vec3(1.6f, 0.44f, 0.3f), faceRoad + PI * 0.5f, C(0.2f, 0.2f, 0.22f, MAT_METAL));
-                        } else if (r < 0.45f) {  // trash bin
-                            b.prop(sw + Vec3(0, 0.5f, 0), Vec3(0.6f, 1.0f, 0.6f), 0, C(0.15f, 0.32f, 0.2f, MAT_METAL), true);
-                        } else if (r < 0.6f) {  // hydrant
-                            b.prop(sw + Vec3(0, 0.35f, 0) + across * -1.4f, Vec3(0.28f, 0.7f, 0.28f), 0.4f, C(0.85f, 0.12f, 0.1f, MAT_PAINT), true);
-                            b.prop(sw + Vec3(0, 0.45f, 0) + across * -1.4f, Vec3(0.5f, 0.1f, 0.12f), 0.4f, C(0.85f, 0.12f, 0.1f, MAT_PAINT));
+                        float alongYaw = dir == 0 ? 0.f : -PI * 0.5f;
+                        if (r < 0.25f) {  // bench (photo-scanned)
+                            b.mesh(MESH_BENCH, sw, alongYaw + (sd > 0 ? PI : 0.f), 0.8f, true);
+                        } else if (r < 0.45f) {  // trash can
+                            b.mesh(MESH_TRASHCAN, sw, alongYaw, 0.8f, true);
+                            if (rng.chance(0.4f)) b.mesh(MESH_TRASHBAG, sw + across * 0.7f, rng.range(0, TAU), 1.f, false);
+                        } else if (r < 0.6f) {  // hydrant at the curb
+                            b.mesh(MESH_HYDRANT, sw + across * -1.4f, faceRoad, 1.f, true);
                         } else if (r < 0.68f) {  // bus stop shelter
                             b.prop(sw + Vec3(0, 2.5f, 0), Vec3(3.6f, 0.12f, 1.6f), faceRoad + PI * 0.5f, C(0.85f, 0.85f, 0.88f, MAT_METAL));
                             b.prop(sw + Vec3(0, 1.25f, 0) - across * 0.7f, Vec3(3.6f, 2.4f, 0.05f), faceRoad + PI * 0.5f, C(0.5f, 0.6f, 0.65f, MAT_GLASS));
@@ -778,6 +807,7 @@ void City::generate(uint32_t seedIn, int detail, StaticWorld& col, int threads) 
     for (auto& th : pool) th.join();
 
     // Merge cell outputs into chunks (major instances first for LOD).
+    cellMeshes.assign(G * G, {});
     instances.clear(); chunks.clear(); lamps.clear(); neons.clear(); parking.clear(); ponds.clear(); pois.clear();
     for (int cz = 0; cz < G; cz++)
         for (int cx = 0; cx < G; cx++) {
@@ -792,6 +822,7 @@ void City::generate(uint32_t seedIn, int detail, StaticWorld& col, int threads) 
             ch.bmax = Vec3((cx + 1) * CELL + 30.f, o.maxY + 20.f, (cz + 1) * CELL + 30.f);
             if (ch.totalCount) chunks.push_back(ch);
             for (const AABB& a : o.cols) col.add(a);
+            cellMeshes[cz * G + cx] = o.meshes;
             lamps.insert(lamps.end(), o.lamps.begin(), o.lamps.end());
             neons.insert(neons.end(), o.neons.begin(), o.neons.end());
             parking.insert(parking.end(), o.parking.begin(), o.parking.end());
@@ -890,9 +921,12 @@ void City::generate(uint32_t seedIn, int detail, StaticWorld& col, int threads) 
         // Furniture: bed, sofa, coffee table, rug, TV, kitchen island, plants, piano.
         b.building(Vec3(tx - 8.f, fy + 0.5f, tz - 8.f), Vec3(4.f, 0.8f, 5.f), C(0.35f, 0.3f, 0.28f, MAT_STD));
         b.majorBox(Vec3(tx - 8.f, fy + 1.0f, tz - 8.5f), Vec3(3.8f, 0.3f, 3.6f), 0, C(0.92f, 0.9f, 0.86f, MAT_STD));
-        b.building(Vec3(tx + 3.f, fy + 0.5f, tz + 2.f), Vec3(5.f, 0.9f, 1.8f), C(0.85f, 0.8f, 0.72f, MAT_STD));
+        b.mesh(MESH_SOFA, Vec3(tx + 1.5f, fy + 0.2f, tz + 2.f), PI, 1.f, true);
+        b.mesh(MESH_SOFA, Vec3(tx + 4.5f, fy + 0.2f, tz + 2.f), PI, 1.f, true);
         b.majorBox(Vec3(tx + 3.f, fy + 0.25f, tz + 6.f), Vec3(7.f, 0.06f, 5.f), 0, C(0.65f, 0.1f, 0.12f, MAT_STD));
-        b.building(Vec3(tx + 3.f, fy + 0.45f, tz + 6.f), Vec3(2.2f, 0.5f, 1.2f), C(0.3f, 0.2f, 0.15f, MAT_STD));
+        b.mesh(MESH_COFFEE_TABLE, Vec3(tx + 3.f, fy + 0.2f, tz + 5.5f), 0, 1.f, true);
+        b.mesh(MESH_PLANTER, Vec3(tx - 12.f, fy + 0.2f, tz + 12.f), 0, 1.3f, true);
+        b.mesh(MESH_FERN, Vec3(tx - 12.f, fy + 0.6f, tz + 12.f), 0.7f, 0.6f, false);
         b.majorBox(Vec3(tx + 3.f, fy + 2.0f, tz + 11.f), Vec3(4.f, 2.2f, 0.15f), 0, C(0.3f, 1.2f, 1.8f, MAT_EMISSIVE));
         b.building(Vec3(tx - 7.f, fy + 0.55f, tz + 7.f), Vec3(5.f, 1.0f, 1.6f), C(0.95f, 0.95f, 0.95f, MAT_STD));
         b.building(Vec3(tx + 10.f, fy + 0.6f, tz - 9.f), Vec3(2.2f, 1.1f, 1.5f), C(0.05f, 0.05f, 0.06f, MAT_PAINT));
@@ -913,6 +947,8 @@ void City::generate(uint32_t seedIn, int detail, StaticWorld& col, int threads) 
         chunks.push_back(ch);
         for (const AABB& a : o.cols) col.add(a);
         neons.insert(neons.end(), o.neons.begin(), o.neons.end());
+        auto& pm = cellMeshes[c.second * G + c.first];
+        pm.insert(pm.end(), o.meshes.begin(), o.meshes.end());
         POI p;
         p.type = POIType::Penthouse; p.name = "Bayview Tower Penthouse";
         p.cx = c.first; p.cz = c.second;

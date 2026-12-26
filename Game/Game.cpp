@@ -642,6 +642,7 @@ void Game::updateSimulation(float dt, const Controls& c) {
         w.peakStarsPosted = w.wanted.stars;
     }
     if (w.wanted.stars == 0) w.peakStarsPosted = 0;
+    w.missions.result.timer -= dt;
     for (FeedPost& fpst : w.feed) fpst.timer -= dt;
     while (!w.feed.empty() && w.feed.front().timer <= 0) w.feed.pop_front();
     w.missions.update(w, dt, c.interact, c.taxi);
@@ -690,7 +691,16 @@ void Game::updateCamera(float dt, const Controls& c) {
     if (c.camToggle) p.firstPerson = !p.firstPerson;
     Vec3 target, eye;
     float fov = 62.f;
-    if (screen_ == Screen::Title) {
+    if (screen_ == Screen::Intro) {  // opening fly-in: from over the Gulf to the Sunrise Diner
+        float t = smoothstepf(0.f, 1.f, hudCtx_.introTime / 13.f);
+        Vec3 s0(2650, 170, 900), s1 = w.city.playerStart + Vec3(28, 9, -26);
+        Vec3 l0(1450, 50, 1250), l1 = w.city.playerStart + Vec3(0, 2, 0);
+        eye = lerp(s0, s1, t) + Vec3(0, std::sin(t * PI) * 40.f, 0);
+        target = lerp(l0, l1, smoothstepf(0.3f, 1.f, t));
+        w.camPos = eye; w.camFwd = normalize(target - eye); gFov = 50.f;
+        return;
+    }
+    if (screen_ == Screen::Title || screen_ == Screen::Credits || (screen_ == Screen::Settings && settingsReturn_ == Screen::Title)) {
         float a = w.time * 0.05f;
         target = w.city.playerStart + Vec3(0, 6, 0);
         eye = target + Vec3(std::sin(a) * 55.f, 22.f, std::cos(a) * 55.f);
@@ -853,6 +863,21 @@ void Game::buildFrame(FrameParams& fp, std::vector<BoxInstance>& dyn) {
         int pose = pl.life == LifeState::Dead ? 1 : pl.swimming ? 2 : pl.freefall ? 6 : pl.aiming || (w.time - pl.lastShotTime < 0.4f) ? 5 : 0;
         buildHumanoid(pl.pos, pl.yaw, pl.outfit, pl.anim, pl.moveAmount, pose, dyn);
     }
+    // ---- Photo-scanned props near the camera ----
+    {
+        float md = st.meshDistance;
+        int c0x = (int)std::floor((cam.x - md) / City::CELL), c1x = (int)std::floor((cam.x + md) / City::CELL);
+        int c0z = (int)std::floor((cam.z - md) / City::CELL), c1z = (int)std::floor((cam.z + md) / City::CELL);
+        for (int cz = std::max(0, c0z); cz <= std::min(City::G - 1, c1z); cz++)
+            for (int cx = std::max(0, c0x); cx <= std::min(City::G - 1, c1x); cx++)
+                for (const MeshDraw& m : w.city.cellMeshes[cz * City::G + cx]) {
+                    Vec3 p = boxCenter(m.xf);
+                    if (dist2XZ(p, cam) > md * md) continue;
+                    if (!fr.aabbVisible(p - Vec3(3, 1, 3), p + Vec3(3, 8, 3))) continue;
+                    fp.meshes.push_back(m);
+                }
+        fp.meshDistance = md;
+    }
     // ---- Wildlife, cash pickups, parachute ----
     buildWildlifeVisuals(w, dyn);
     for (const Pickup& k : w.pickups) {
@@ -990,6 +1015,134 @@ void Game::buildFrame(FrameParams& fp, std::vector<BoxInstance>& dyn) {
 }
 
 // ---------------------------------------------------------------------------------------------
+// ---------------------------------------------------------------------------------------------
+// Menus: main menu, pause, settings, credits.
+bool Game::saveExists() const { std::ifstream f(savePath()); return (bool)f; }
+
+void Game::rebuildMenu() {
+    auto& it = hudCtx_.items;
+    it.clear();
+    const Settings& st = world.settings;
+    auto onoff = [](bool b) { return std::string(b ? "ON" : "OFF"); };
+    auto pct = [](float v) { return std::to_string((int)std::lround(v * 100)) + "%"; };
+    switch (screen_) {
+        case Screen::Title:
+            hudCtx_.menuTitle = "";
+            if (saveExists()) it.push_back({"CONTINUE", ""});
+            it.push_back({"NEW GAME", ""}); it.push_back({"SETTINGS", ""}); it.push_back({"CONTROLS", ""});
+            it.push_back({"CREDITS", ""}); it.push_back({"QUIT", ""});
+            break;
+        case Screen::Paused:
+            hudCtx_.menuTitle = "PAUSED";
+            for (const char* l : {"RESUME", "SETTINGS", "SAVE GAME", "LOAD GAME", "CONTROLS", "QUIT TO TITLE", "QUIT TO DESKTOP"}) it.push_back({l, ""});
+            break;
+        case Screen::Settings: {
+            hudCtx_.menuTitle = "SETTINGS";
+            char sens[16]; std::snprintf(sens, sizeof(sens), "%.1f", st.mouseSensitivity);
+            it.push_back({"QUALITY", profileName(st.profile)});
+            it.push_back({"MASTER VOLUME", pct(st.masterVolume)});
+            it.push_back({"MUSIC VOLUME", pct(st.musicVolume)});
+            it.push_back({"EFFECTS VOLUME", pct(st.sfxVolume)});
+            it.push_back({"LOOK SENSITIVITY", sens});
+            it.push_back({"INVERT LOOK", onoff(st.invertY)});
+            it.push_back({"VIBRATION", onoff(st.vibration)});
+            it.push_back({"PHOTO TEXTURES", onoff(st.textures)});
+            it.push_back({"AMBIENT OCCLUSION", onoff(st.ssao)});
+            it.push_back({"FULLSCREEN", onoff(st.fullscreen)});
+            it.push_back({"SHOW FPS", onoff(hudCtx_.showStats)});
+            it.push_back({"BACK", ""});
+        } break;
+        case Screen::Credits: hudCtx_.menuTitle = "CREDITS"; it.push_back({"BACK", ""}); break;
+        default: hudCtx_.menuTitle.clear(); break;
+    }
+    if (!it.empty()) hudCtx_.menuIndex = std::min(hudCtx_.menuIndex, (int)it.size() - 1);
+}
+
+void Game::adjustSetting(const std::string& l, int dir, const std::string& settingsPath) {
+    Settings& st = world.settings;
+    auto vol = [&](float& v) { v = clampf(std::round((v + dir * 0.1f) * 10.f) / 10.f, 0.f, 1.f); };
+    if (l == "QUALITY") {
+        int p = ((int)st.profile + dir + 5) % 5;
+        bool wasLegacy = st.legacyRenderer;
+        Settings keep = st;
+        st.applyProfile((QualityProfile)p);
+        st.mouseSensitivity = keep.mouseSensitivity; st.invertY = keep.invertY; st.vibration = keep.vibration;
+        st.masterVolume = keep.masterVolume; st.musicVolume = keep.musicVolume; st.sfxVolume = keep.sfxVolume; st.fullscreen = keep.fullscreen;
+        if (st.legacyRenderer != wasLegacy) { hudCtx_.saveStatus = "RENDERER CHANGE APPLIES AFTER RESTART"; st.legacyRenderer = wasLegacy; saveStatusTimer_ = 3.f; }
+    } else if (l == "MASTER VOLUME") vol(st.masterVolume);
+    else if (l == "MUSIC VOLUME") vol(st.musicVolume);
+    else if (l == "EFFECTS VOLUME") vol(st.sfxVolume);
+    else if (l == "LOOK SENSITIVITY") st.mouseSensitivity = clampf(st.mouseSensitivity + dir * 0.1f, 0.2f, 3.f);
+    else if (l == "INVERT LOOK") st.invertY = !st.invertY;
+    else if (l == "VIBRATION") { st.vibration = !st.vibration; if (st.vibration && platform_) platform_->rumble(0.5f, 0.5f, 200); }
+    else if (l == "PHOTO TEXTURES") st.textures = !st.textures;
+    else if (l == "AMBIENT OCCLUSION") st.ssao = !st.ssao;
+    else if (l == "FULLSCREEN") { st.fullscreen = !st.fullscreen; if (platform_) platform_->setFullscreen(st.fullscreen); }
+    else if (l == "SHOW FPS") hudCtx_.showStats = !hudCtx_.showStats;
+    else return;
+    st.save(settingsPath);
+    world.sound(SoundType::Beep, world.camPos, 0.3f);
+}
+
+void Game::newGame() {
+    World& w = world;
+    w.missions.abort(w);
+    w.missions.completed.assign(w.missions.defs.size(), false);
+    w.missions.taxiActive = false;
+    clearWanted(w);
+    if (w.player.vehicle >= 0) { w.vehicles[w.player.vehicle].driver = Driver::None; w.player.vehicle = -1; }
+    Settings keep = w.settings;
+    Outfit outfit = w.player.outfit;
+    w.player = Player();
+    w.player.outfit = outfit;
+    w.settings = keep;
+    w.player.pos = w.city.playerStart;
+    w.player.yaw = w.player.camYaw = w.city.playerStartYaw;
+    w.env.hours = 9.5f; w.env.day = 1;
+    w.env.setWeather(Weather::Clear, true);
+    for (Vehicle& v : w.vehicles) if (!v.persistent) v.active = false;
+    for (Ped& p : w.peds) p.active = false;
+    for (Pickup& k : w.pickups) k.active = false;
+    std::fill(w.poiCooldown.begin(), w.poiCooldown.end(), 0.f);
+    std::fill(spotState_.begin(), spotState_.end(), 0);
+    w.feed.clear(); w.notes.clear();
+    hudCtx_.introTime = 0;
+    screen_ = Screen::Intro;
+}
+
+void Game::menuInput(const Controls& c, const std::string& settingsPath) {
+    rebuildMenu();
+    auto& it = hudCtx_.items;
+    int n = (int)it.size();
+    if (n == 0) return;
+    if (c.menuUp) { hudCtx_.menuIndex = (hudCtx_.menuIndex + n - 1) % n; world.sound(SoundType::Footstep, world.camPos, 0.4f); }
+    if (c.menuDown) { hudCtx_.menuIndex = (hudCtx_.menuIndex + 1) % n; world.sound(SoundType::Footstep, world.camPos, 0.4f); }
+    const std::string label = it[hudCtx_.menuIndex].first;
+    if (screen_ == Screen::Settings && (c.menuLeft || c.menuRight)) adjustSetting(label, c.menuRight ? 1 : -1, settingsPath);
+    bool back = c.back || (screen_ != Screen::Title && c.pause);
+    if (back) {
+        if (screen_ == Screen::Paused) { screen_ = Screen::Playing; platform_->setMouseCaptured(true); hudCtx_.showControls = false; }
+        else if (screen_ == Screen::Settings) { screen_ = settingsReturn_; hudCtx_.menuIndex = 0; }
+        else if (screen_ == Screen::Credits) { screen_ = Screen::Title; hudCtx_.menuIndex = 0; }
+        else if (screen_ == Screen::Title && hudCtx_.showControls) hudCtx_.showControls = false;
+        return;
+    }
+    if (!c.menuSelect) return;
+    world.sound(SoundType::Beep, world.camPos, 0.4f);
+    if (label == "CONTINUE") { doLoad(); screen_ = Screen::Playing; platform_->setMouseCaptured(true); }
+    else if (label == "NEW GAME") newGame();
+    else if (label == "RESUME") { screen_ = Screen::Playing; platform_->setMouseCaptured(true); hudCtx_.showControls = false; }
+    else if (label == "SETTINGS") { settingsReturn_ = screen_; screen_ = Screen::Settings; hudCtx_.menuIndex = 0; hudCtx_.showControls = false; }
+    else if (label == "CONTROLS") hudCtx_.showControls = !hudCtx_.showControls;
+    else if (label == "CREDITS") { screen_ = Screen::Credits; hudCtx_.menuIndex = 0; }
+    else if (label == "SAVE GAME") doSave();
+    else if (label == "LOAD GAME") doLoad();
+    else if (label == "QUIT TO TITLE") { screen_ = Screen::Title; hudCtx_.menuIndex = 0; hudCtx_.showControls = false; }
+    else if (label == "QUIT" || label == "QUIT TO DESKTOP") quit_ = true;
+    else if (label == "BACK") { screen_ = screen_ == Screen::Settings ? settingsReturn_ : Screen::Title; hudCtx_.menuIndex = 0; }
+    else if (screen_ == Screen::Settings) adjustSetting(label, 1, settingsPath);
+}
+
 // Vibration for impacts, gunfire, explosions and taking damage (consumes nothing: audio still
 // receives the same sound events afterwards).
 void Game::controllerFeedback(float prevHealth) {
@@ -1149,6 +1302,15 @@ void Game::applyScene(const LaunchOptions& opt) {
                 g.pos = c + Vec3(-6.f + i * 3.f, 0, -3.f + i * 3.f); g.yaw = -PI * 0.5f + i * 0.5f;
             }
         }
+    } else if (s == "menu") {
+        screen_ = Screen::Title;
+    } else if (s == "intro") {
+        newGame();
+        hudCtx_.introTime = 4.2f;
+    } else if (s == "results") {
+        auto& r = w.missions.result;
+        r.title = "ARMORED HOURS"; r.time = 312.f; r.damage = 18.f; r.maxStars = 2; r.reward = 4000; r.medal = 3; r.timer = 30.f;
+        w.post("@solmar_live", "Word on the street: ARMORED HOURS went down. Who is this crew?");
     } else if (s == "port") {
         w.player.pos = Vec3(1900, City::LAND_Y, 2520);
         w.player.camYaw = PI * 0.5f;
@@ -1267,6 +1429,73 @@ int Game::selfTest(int seconds) {
     }
     clearWanted(w);
 
+    // ---- Act 2 missions run end to end ----
+    auto findMission = [&](const char* id) { for (int i = 0; i < (int)w.missions.defs.size(); i++) if (w.missions.defs[i].id == id) return i; return -1; };
+    auto startM = [&](int mi) {
+        for (int i = 0; i < mi; i++) w.missions.completed[i] = true;
+        w.missions.completed[mi] = false;
+        clearWanted(w);
+        if (w.player.vehicle >= 0) { Controls f; f.enterExit = true; run(0.1f, f); }
+        w.player.inPenthouse = false; w.player.life = LifeState::Alive; w.player.health = 100;
+        w.env.hours = 12.f;
+        w.player.pos = w.missions.defs[mi].start; w.player.vel = Vec3();
+        run(0.1f, e);
+        for (int i = 0; i < 12 && w.missions.active == mi && w.missions.defs[mi].objs[w.missions.step].type == ObjType::Talk; i++) run(0.1f, e), run(0.1f, idle);
+        if (w.missions.active != mi) std::printf("[selftest] could not start %s (active=%d, vehicle=%d, dist=%.1f, available=%d)\n", w.missions.defs[mi].id.c_str(), w.missions.active, w.player.vehicle, distXZ(w.player.pos, w.missions.defs[mi].start), (int)w.missions.available(mi, w));
+        return w.missions.active == mi;
+    };
+    check((int)w.missions.defs.size() >= 10, "ten story missions defined");
+    int mArm = findMission("armored");
+    if (mArm >= 0 && startM(mArm)) {
+        int tv = w.missions.targetVehicle;
+        check(tv >= 0, "ARMORED HOURS: cash truck spawned");
+        if (tv >= 0) {
+            run(2.f, idle);
+            w.vehicles[tv].health = 400.f;
+            run(0.2f, idle);
+            for (int k = 0; k < 6; k++) for (const Pickup& pk : w.pickups) if (pk.active) { w.player.pos = pk.pos; w.player.vel = Vec3(); run(0.2f, idle); break; }
+            clearWanted(w); run(0.5f, idle);
+            const Objective& last = w.missions.defs[mArm].objs.back();
+            w.player.pos = last.pos; run(0.5f, idle);
+        }
+        check(w.missions.completed[mArm], "ARMORED HOURS completed (heist, collect, lose cops, lay low)");
+    }
+    int mTail = findMission("tailgate");
+    if (mTail >= 0 && startM(mTail)) {
+        int car = w.spawnVehicle(VehicleClass::Sedan, w.player.pos + Vec3(-3, 0, 0), 0, Driver::None);
+        w.player.pos = w.vehicles[car].pos - w.vehicles[car].right() * 2.f;
+        { Controls f; f.enterExit = true; run(0.1f, f); }
+        const Objective& g = w.missions.defs[mTail].objs[2];
+        w.vehicles[car].pos = g.pos; w.vehicles[car].vel = Vec3(); run(0.3f, idle);
+        int tv = w.missions.targetVehicle;
+        check(tv >= 0, "TAILGATE: courier van spawned and drives");
+        if (tv >= 0) {
+            Vec3 p0 = w.vehicles[tv].pos;
+            for (int i = 0; i < 20; i++) { w.vehicles[car].pos = w.vehicles[tv].pos - w.vehicles[tv].forward() * 30.f; w.vehicles[car].vel = Vec3(); run(0.5f, idle); }
+            check(distXZ(p0, w.vehicles[tv].pos) > 30.f, "TAILGATE: courier moves along the roads");
+            w.vehicles[tv].pos = w.missions.defs[mTail].objs[3].pos; run(0.2f, idle);
+            for (int i = 0; i < 12 && w.missions.active == mTail; i++) run(0.1f, e), run(0.1f, idle);
+        }
+        check(w.missions.completed[mTail], "TAILGATE completed");
+    }
+    int mLeap = findMission("leap");
+    if (mLeap >= 0 && startM(mLeap)) {
+        int h = w.missions.missionVehicle;
+        if (h >= 0) { w.player.pos = w.vehicles[h].pos + Vec3(2, 0, 0); Controls f; f.enterExit = true; run(0.1f, f); }
+        check(w.player.vehicle == h && h >= 0, "LEAP OF FAITH: boarded helicopter");
+        if (h >= 0) {
+            const Objective& sky = w.missions.defs[mLeap].objs.back();
+            w.vehicles[h].pos = sky.pos + Vec3(0, 220, 0); w.vehicles[h].vel = Vec3(); run(0.3f, idle);
+            Controls f; f.enterExit = true; run(0.1f, f);
+            run(2.f, idle);
+            Controls j; j.jump = true; run(0.05f, j);
+            run(70.f, idle);
+        }
+        check(w.missions.completed[mLeap], "LEAP OF FAITH completed (altitude, bail out, land in zone)");
+    }
+    if (w.missions.active >= 0) w.missions.abort(w);
+    clearWanted(w);
+
     // Save / load round trip.
     std::string path = "selftest_save.sav";
     w.player.money = 4242;
@@ -1350,15 +1579,21 @@ int Game::run(const LaunchOptions& opt) {
         if (input_.focusLost && screen_ == Screen::Playing) { screen_ = Screen::Paused; platform_->setMouseCaptured(false); }
 
         switch (screen_) {
-            case Screen::Title: {
-                hudCtx_.titleTime += frameDt;
+            case Screen::Title: case Screen::Paused: case Screen::Settings: case Screen::Credits:
+                if (screen_ == Screen::Title) { hudCtx_.titleTime += frameDt; updateSimulation(frameDt, Controls()); }
+                menuInput(c, settingsPath);
+                break;
+            case Screen::Intro: {
+                hudCtx_.introTime += frameDt;
                 updateSimulation(frameDt, Controls());
-                if (c.menuSelect || input_.wasPressed(Key::Enter) || input_.padWasPressed(PadButton::Start)) { screen_ = Screen::Playing; platform_->setMouseCaptured(true); }
-                if (c.quickLoad || input_.padWasPressed(PadButton::Y)) { doLoad(); screen_ = Screen::Playing; platform_->setMouseCaptured(true); }
-                if (input_.wasPressed(Key::Escape) || input_.padWasPressed(PadButton::B)) quit_ = true;
+                if (hudCtx_.introTime > 14.f || c.menuSelect || c.back || c.pause || input_.padWasPressed(PadButton::Start)) {
+                    screen_ = Screen::Playing;
+                    platform_->setMouseCaptured(true);
+                    world.say("MARISOL IS WAITING AT THE SUNRISE DINER - FOLLOW THE YELLOW MARKER.", 6.f);
+                }
             } break;
             case Screen::Playing: {
-                if (c.pause) { screen_ = Screen::Paused; hudCtx_.menuIndex = 0; platform_->setMouseCaptured(false); break; }
+                if (c.pause) { screen_ = Screen::Paused; hudCtx_.menuIndex = 0; hudCtx_.showControls = false; platform_->setMouseCaptured(false); break; }
                 if (c.map) { screen_ = Screen::Map; break; }
                 if (c.quickSave) doSave();
                 if (c.quickLoad) doLoad();
@@ -1372,35 +1607,10 @@ int Game::run(const LaunchOptions& opt) {
                     steps++;
                 }
                 if (steps == 5) acc = 0;
-            } break;
-            case Screen::Paused: {
-                int n = (int)Hud::menuItems().size();
-                if (c.menuUp) hudCtx_.menuIndex = (hudCtx_.menuIndex + n - 1) % n;
-                if (c.menuDown) hudCtx_.menuIndex = (hudCtx_.menuIndex + 1) % n;
-                if (hudCtx_.menuIndex == 1 && (c.menuLeft || c.menuRight)) {
-                    int p = (int)world.settings.profile + (c.menuRight ? 1 : -1);
-                    p = (p + 5) % 5;
-                    bool wasLegacy = world.settings.legacyRenderer;
-                    Settings keep = world.settings;
-                    world.settings.applyProfile((QualityProfile)p);
-                    world.settings.mouseSensitivity = keep.mouseSensitivity; world.settings.invertY = keep.invertY;
-                    world.settings.masterVolume = keep.masterVolume; world.settings.musicVolume = keep.musicVolume;
-                    if (world.settings.legacyRenderer != wasLegacy) { hudCtx_.saveStatus = "RENDERER CHANGE APPLIES AFTER RESTART"; world.settings.legacyRenderer = wasLegacy; }
-                    else hudCtx_.saveStatus = "QUALITY APPLIED";
-                    saveStatusTimer_ = 3.f;
-                    world.settings.save(settingsPath);
+                if (world.missions.justPassed) {
+                    world.missions.justPassed = false;
+                    if (saveGame(world, savePath())) world.notify("AUTOSAVED", 2.f);
                 }
-                if (c.menuSelect) {
-                    switch (hudCtx_.menuIndex) {
-                        case 0: screen_ = Screen::Playing; platform_->setMouseCaptured(true); hudCtx_.showControls = false; break;
-                        case 2: doSave(); break;
-                        case 3: doLoad(); break;
-                        case 4: hudCtx_.showControls = !hudCtx_.showControls; break;
-                        case 5: quit_ = true; break;
-                        default: break;
-                    }
-                }
-                if (c.pause || c.back) { screen_ = Screen::Playing; platform_->setMouseCaptured(true); hudCtx_.showControls = false; }
             } break;
             case Screen::Map:
                 if (c.map || c.pause || c.back) screen_ = Screen::Playing;
@@ -1412,6 +1622,7 @@ int Game::run(const LaunchOptions& opt) {
         controllerFeedback(rumbleHealth_);
         rumbleHealth_ = world.player.health;
         hudCtx_.gamepad = input_.usingGamepad;
+        rebuildMenu();
         audio_.update(world, frameDt);
 
         int W, H;

@@ -13,10 +13,11 @@ layout(location=2) in vec4 iR0;
 layout(location=3) in vec4 iR1;
 layout(location=4) in vec4 iR2;
 layout(location=5) in vec4 iCol;
+layout(location=6) in vec2 aUV;
 uniform mat4 uViewProj;
 uniform float uTime;
 uniform float uWind;
-out vec3 vWorld; out vec3 vNrm; out vec4 vCol; out vec3 vLocal; out vec3 vLocalN; out vec3 vScale;
+out vec3 vWorld; out vec3 vNrm; out vec4 vCol; out vec3 vLocal; out vec3 vLocalN; out vec3 vScale; out vec2 vUV;
 void main(){
     vec4 p = vec4(aPos, 1.0);
     vec3 w = vec3(dot(iR0,p), dot(iR1,p), dot(iR2,p));
@@ -30,15 +31,19 @@ void main(){
     }
     vWorld = w; vNrm = normalize(M * aNrm);
     vCol = vec4(pow(max(iCol.rgb, vec3(0.0)), vec3(2.2)), iCol.w);
-    vLocal = aPos * sc; vLocalN = aNrm; vScale = sc;
+    vLocal = aPos * sc; vLocalN = aNrm; vScale = sc; vUV = aUV;
     gl_Position = uViewProj * vec4(w, 1.0);
 }
 )GLSL";
 
 static const char* kBoxFS = R"GLSL(
 #version 330 core
-in vec3 vWorld; in vec3 vNrm; in vec4 vCol; in vec3 vLocal; in vec3 vLocalN; in vec3 vScale;
+in vec3 vWorld; in vec3 vNrm; in vec4 vCol; in vec3 vLocal; in vec3 vLocalN; in vec3 vScale; in vec2 vUV;
 out vec4 oColor;
+uniform int uMeshMode;
+uniform sampler2DArray uMeshArr;
+uniform float uMeshLayer;
+uniform int uMeshCutout;
 uniform vec3 uCamPos, uSunDir, uSunColor, uAmbSky, uAmbGround, uSkyTop, uSkyHorizon, uFogColor;
 uniform float uFogDensity, uNight, uWet, uTime;
 uniform sampler2DShadow uShadowMap;
@@ -88,6 +93,14 @@ void main(){
     vec3 an = abs(vLocalN);
     bool top = vLocalN.y > 0.5;
     bool facade = false;
+    if (uMeshMode == 1) {  // photo-scanned model: textured, two-sided, alpha-tested foliage
+        vec4 t = texture(uMeshArr, vec3(vUV, uMeshLayer));
+        if (uMeshCutout == 1 && t.a < 0.5) discard;
+        albedo = t.rgb * vCol.rgb;
+        if (!gl_FrontFacing) N = -N;
+        m = -1.0; rough = 0.65; f0 = 0.04;
+        an = vec3(0.0, 0.0, 1.0); top = false;
+    }
 
     if (m == 1.0) {
         if (an.y < 0.5) {

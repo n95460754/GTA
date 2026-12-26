@@ -3,6 +3,7 @@
 #pragma once
 #include "../Engine/Core/Math.h"
 #include "../Vehicles/Vehicle.h"
+#include "../World/City.h"
 #include <string>
 #include <vector>
 
@@ -11,7 +12,10 @@ namespace tw {
 struct World;
 class City;
 
-enum class ObjType : uint8_t { Talk, GoTo, EnterVehicle, DriveTo, Checkpoints, LoseWanted, GetWanted, BoatTo };
+enum class ObjType : uint8_t {
+    Talk, GoTo, EnterVehicle, DriveTo, Checkpoints, LoseWanted, GetWanted, BoatTo,
+    Rob, Follow, Destroy, Heist, CollectCash, Altitude, Skydive, Survive
+};
 
 struct Objective {
     ObjType type = ObjType::GoTo;
@@ -27,6 +31,9 @@ struct Objective {
     float spawnYaw = 0;
     int stars = 0;
     bool requireMissionVehicle = false;
+    POIType poiType = POIType::GasStation;  // Rob
+    float duration = 0;                     // Survive: seconds to hold out
+    float targetSpeed = 13.f;               // Follow / Destroy / Heist: AI target cruise speed
 };
 
 struct MissionDef {
@@ -47,6 +54,16 @@ public:
     float timer = 0, stepTime = 0;
     int checkpoint = 0;
     int missionVehicle = -1;
+    int targetVehicle = -1;    // vehicle to follow / destroy / rob
+    float lostTimer = 0;
+    int robPoi = -1;
+    // Results of the last mission (shown on the results card).
+    struct Result { std::string title; float time = 0, damage = 0; int maxStars = 0, reward = 0; int medal = 0; float timer = 0; } result;
+    float startTime = 0, healthAtStart = 100, damageTaken = 0;
+    int maxStars = 0;
+    bool justPassed = false;
+    Vec3 robPosCache, targetPosCache, cashPosCache;
+    bool hasCash = false;
     int lineIndex = 0;
     float lineTimer = 0;
     std::string objectiveText;

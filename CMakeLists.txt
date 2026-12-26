@@ -1,5 +1,5 @@
 cmake_minimum_required(VERSION 3.16)
-project(NextGenOpenWorld VERSION 0.4.0 LANGUAGES CXX)
+project(NextGenOpenWorld VERSION 0.5.0 LANGUAGES CXX)
 
 set(CMAKE_CXX_STANDARD 17)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
@@ -97,5 +97,5 @@ if(NGOW_BUILD_TESTS)
 endif()
 
 install(TARGETS NextGenOpenWorld RUNTIME DESTINATION bin)
-install(DIRECTORY Assets/Textures DESTINATION bin/Assets)
+install(DIRECTORY Assets/Textures Assets/Models DESTINATION bin/Assets)
 install(FILES README.md INSTALLATION.md PLATFORM_SUPPORT.md DESTINATION share/doc/nextgen-open-world OPTIONAL)

@@ -2,6 +2,7 @@
 // material id; backends decide how to light them (GL 3.3 PBR-lite or GL 1.1 fixed path).
 #pragma once
 #include "../Core/Math.h"
+#include "MeshIds.h"
 #include <vector>
 #include <cstdint>
 
@@ -48,6 +49,10 @@ struct StaticChunk {
 
 struct PointLight { Vec3 pos; float radius; Vec3 color; };
 
+// One placed instance of a photo-scanned model: xf.rows = rotation * uniform scale, origin at the
+// model's bottom centre; xf.col.rgb tints the texture.
+struct MeshDraw { int mesh; BoxInstance xf; };
+
 struct FrameParams {
     Mat4 view, proj;
     Vec3 camPos;
@@ -71,6 +76,8 @@ struct FrameParams {
     float saturation = 1.f;
     bool textures = true;   // photo-scanned PBR texture layers (if found on disk)
     bool ssao = true;       // screen-space ambient occlusion
+    std::vector<MeshDraw> meshes;  // visible model instances this frame
+    float meshDistance = 110.f;
 };
 
 struct Vert2D { float x, y, u, v; float r, g, b, a; };
