@@ -1,6 +1,7 @@
 // Unit tests (no framework dependency). Run: ./ngow_tests   (exit code 0 = all passed)
 #include "Game/World.h"
 #include "Game/SaveGame.h"
+#include "Game/Game.h"
 #include "AI/AI.h"
 #include "Audio/Audio.h"
 #include "Engine/Render/Font5x7.h"
@@ -317,6 +318,32 @@ TEST(traffic_and_peds_populate) {
     float moving = 0;
     for (Vehicle& v : w.vehicles) if (v.active && v.speed() > 3.f) moving++;
     CHECK(moving >= 3);
+}
+
+TEST(controller_mapping) {
+    InputState in;
+    float latch = 0;
+    in.padConnected = true; in.usingGamepad = true;
+    in.padRT = 1.f; in.padLT = 0.f; in.padLX = -0.5f; in.padRX = 0.5f;
+    Controls c = Game::mapControls(in, latch);
+    CHECK(c.gamepad);
+    CHECK(near(c.throttle, 1.f) && near(c.steer, -0.5f));
+    CHECK(near(c.padLookX, 0.25f));            // squared response curve
+    CHECK(c.fire);                              // RT fires on foot
+    in.padPressed[(int)PadButton::Y] = true;
+    c = Game::mapControls(in, latch);
+    CHECK(c.enterExit);
+    in.padPressed[(int)PadButton::Y] = false;
+    in.padPressed[(int)PadButton::B] = true;
+    c = Game::mapControls(in, latch);
+    CHECK(c.back);
+    in.padPressed[(int)PadButton::B] = false;
+    // A left-stick flick steps the menu exactly once.
+    in.padLY = 0.9f;
+    c = Game::mapControls(in, latch); CHECK(c.menuDown);
+    c = Game::mapControls(in, latch); CHECK(!c.menuDown);
+    in.padLY = 0.f; c = Game::mapControls(in, latch);
+    in.padLY = -0.9f; c = Game::mapControls(in, latch); CHECK(c.menuUp);
 }
 
 int main() {

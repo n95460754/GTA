@@ -1,5 +1,5 @@
 cmake_minimum_required(VERSION 3.16)
-project(NextGenOpenWorld VERSION 0.2.0 LANGUAGES CXX)
+project(NextGenOpenWorld VERSION 0.3.0 LANGUAGES CXX)
 
 set(CMAKE_CXX_STANDARD 17)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
@@ -29,6 +29,7 @@ find_package(Threads REQUIRED)
 # Core library: everything except the executable entry point (so tests can link it).
 add_library(ngow_core STATIC
   Engine/Render/GLFuncs.cpp
+  Engine/ThirdParty/stb_image.cpp
   Engine/Render/RendererGL33.cpp
   Engine/Render/RendererLegacyGL.cpp
   Platform/PlatformSDL.cpp
@@ -95,4 +96,5 @@ if(NGOW_BUILD_TESTS)
 endif()
 
 install(TARGETS NextGenOpenWorld RUNTIME DESTINATION bin)
+install(DIRECTORY Assets/Textures DESTINATION bin/Assets)
 install(FILES README.md INSTALLATION.md PLATFORM_SUPPORT.md DESTINATION share/doc/nextgen-open-world OPTIONAL)

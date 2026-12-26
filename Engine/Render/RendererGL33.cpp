@@ -5,6 +5,8 @@
 #include "ShadersGL33.h"
 #include "Font5x7.h"
 #include "../../Platform/Platform.h"
+#include "../ThirdParty/stb_image.h"
+#include <fstream>
 #include <cstdio>
 #include <cstring>
 #include <string>
@@ -58,8 +60,9 @@ public:
         progBright_ = linkProgram(shaders::kFullscreenVS, shaders::kBrightFS);
         progBlur_ = linkProgram(shaders::kFullscreenVS, shaders::kBlurFS);
         progComposite_ = linkProgram(shaders::kFullscreenVS, shaders::kCompositeFS);
+        progSsao_ = linkProgram(shaders::kFullscreenVS, shaders::kSsaoFS);
         prog2D_ = linkProgram(shaders::k2DVS, shaders::k2DFS);
-        if (!progBox_ || !progShadow_ || !progSky_ || !progBright_ || !progBlur_ || !progComposite_ || !prog2D_) return false;
+        if (!progBox_ || !progShadow_ || !progSky_ || !progBright_ || !progBlur_ || !progComposite_ || !prog2D_ || !progSsao_) return false;
 
         // Unit cube: 36 vertices, position + normal.
         static const float faces[6][3] = {{1, 0, 0}, {-1, 0, 0}, {0, 1, 0}, {0, -1, 0}, {0, 0, 1}, {0, 0, -1}};
@@ -112,12 +115,15 @@ public:
         glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_T, GL_CLAMP_TO_EDGE);
 
         cacheUniforms();
+        loadTextureLayers(platform);
         std::printf("[render] OpenGL 3.3 renderer: %s / %s\n", (const char*)glGetString(GL_RENDERER), (const char*)glGetString(GL_VERSION));
         return true;
     }
 
     void shutdown() override {
-        destroyTarget(hdr_); destroyTarget(bloomA_); destroyTarget(bloomB_);
+        destroyTarget(hdr_); destroyTarget(bloomA_); destroyTarget(bloomB_); destroyTarget(ssao_);
+        GLuint arr[3] = {albedoArr_, normalArr_, roughArr_};
+        glDeleteTextures(3, arr);
         if (shadowFbo_) glDeleteFramebuffers(1, &shadowFbo_);
         if (shadowTex_) glDeleteTextures(1, &shadowTex_);
         GLuint bufs[] = {cubeVbo_, staticVbo_, dynVbo_, vbo2D_};
@@ -238,6 +244,20 @@ public:
         glDisable(GL_DEPTH_TEST);
         glDisable(GL_CULL_FACE);
         glBindVertexArray(emptyVao_);
+        if (fp.ssao) {
+            ensureTarget(ssao_, bw, bh, false);
+            glBindFramebuffer(GL_FRAMEBUFFER, ssao_.fbo);
+            glViewport(0, 0, bw, bh);
+            glUseProgram(progSsao_);
+            glActiveTexture(GL_TEXTURE0);
+            glBindTexture(GL_TEXTURE_2D, hdr_.depth);
+            glUniform1i(glGetUniformLocation(progSsao_, "uDepth"), 0);
+            Mat4 invP = fp.proj.inverse();
+            glUniformMatrix4fv(glGetUniformLocation(progSsao_, "uProj"), 1, GL_FALSE, fp.proj.m);
+            glUniformMatrix4fv(glGetUniformLocation(progSsao_, "uInvProj"), 1, GL_FALSE, invP.m);
+            glDrawArrays(GL_TRIANGLES, 0, 3);
+            stats.drawCalls++;
+        }
         if (fp.bloom) {
             glBindFramebuffer(GL_FRAMEBUFFER, bloomA_.fbo);
             glViewport(0, 0, bw, bh);
@@ -278,6 +298,10 @@ public:
         glActiveTexture(GL_TEXTURE2);
         glBindTexture(GL_TEXTURE_2D, hdr_.depth);
         glUniform1i(glGetUniformLocation(progComposite_, "uDepth"), 2);
+        glActiveTexture(GL_TEXTURE3);
+        glBindTexture(GL_TEXTURE_2D, fp.ssao ? ssao_.color : hdr_.color);
+        glUniform1i(glGetUniformLocation(progComposite_, "uAO"), 3);
+        glUniform1i(glGetUniformLocation(progComposite_, "uAOOn"), fp.ssao ? 1 : 0);
         {
             Vec4 sc = viewProj * Vec4(fp.camPos + fp.sunDir * 5000.f, 1.f);
             float vis = 0.f, su = 0.5f, sv = 0.5f;
@@ -378,6 +402,19 @@ private:
         glUniform1i(uBox_.spotOn, fp.spotOn ? 1 : 0);
         v3(uBox_.spotPos, fp.spotPos); v3(uBox_.spotDir, fp.spotDir); v3(uBox_.spotCol, fp.spotColor);
         glUniform1f(uBox_.spotCos, fp.spotCos);
+        bool tex = fp.textures && texLayers_ > 0;
+        glUniform1i(glGetUniformLocation(progBox_, "uTexOn"), tex ? 1 : 0);
+        if (tex) {
+            const GLuint arrs[3] = {albedoArr_, normalArr_, roughArr_};
+            const char* names[3] = {"uAlbedoArr", "uNormalArr", "uRoughArr"};
+            for (int i = 0; i < 3; i++) {
+                glActiveTexture(GL_TEXTURE3 + i);
+                glBindTexture(GL_TEXTURE_2D_ARRAY, arrs[i]);
+                glUniform1i(glGetUniformLocation(progBox_, names[i]), 3 + i);
+            }
+            glUniform3fv(glGetUniformLocation(progBox_, "uLayerMean"), kLayers, layerMean_);
+            glActiveTexture(GL_TEXTURE0);
+        }
     }
 
     static float distToChunk(const Vec3& p, const StaticChunk& c) {
@@ -456,7 +493,61 @@ private:
     GLuint vao_ = 0, cubeVbo_ = 0, staticVbo_ = 0, dynVbo_ = 0, emptyVao_ = 0, vao2D_ = 0, vbo2D_ = 0, fontTex_ = 0;
     GLuint shadowFbo_ = 0, shadowTex_ = 0;
     int shadowRes_ = 0, staticCount_ = 0;
-    RenderTarget hdr_, bloomA_, bloomB_;
+    RenderTarget hdr_, bloomA_, bloomB_, ssao_;
+    GLuint progSsao_ = 0;
+    static constexpr int kLayers = 12;
+    GLuint albedoArr_ = 0, normalArr_ = 0, roughArr_ = 0;
+    int texLayers_ = 0;
+    float layerMean_[kLayers * 3] = {};
+
+    // Loads the CC0 photo-scanned texture layers (Assets/Textures, see CREDITS.md) into three
+    // 2D texture arrays with mipmaps. Missing files simply disable texturing (procedural fallback).
+    void loadTextureLayers(Platform* platform) {
+        static const char* names[kLayers] = {"asphalt", "paving", "sand", "grass", "stucco", "facade", "brick", "bark", "metal", "concrete", "plaster", "rooftiles"};
+        std::string base = platform->basePath();
+        const std::string candidates[] = {base + "Assets/Textures/", base + "../Assets/Textures/", base + "../../Assets/Textures/",
+                                          base + "../../../Assets/Textures/", "Assets/Textures/", "../../Assets/Textures/"};
+        std::string dir;
+        for (const std::string& c : candidates) {
+            std::ifstream f(c + "asphalt_albedo.jpg", std::ios::binary);
+            if (f) { dir = c; break; }
+        }
+        if (dir.empty()) { std::printf("[render] texture layers not found; using procedural materials\n"); return; }
+        const char* maps[3] = {"albedo", "normal", "rough"};
+        GLuint* targets[3] = {&albedoArr_, &normalArr_, &roughArr_};
+        int size = 0;
+        for (int mi = 0; mi < 3; mi++) {
+            glGenTextures(1, targets[mi]);
+            glBindTexture(GL_TEXTURE_2D_ARRAY, *targets[mi]);
+            for (int L = 0; L < kLayers; L++) {
+                int w, h, n;
+                std::string path = dir + names[L] + "_" + maps[mi] + ".jpg";
+                unsigned char* px = stbi_load(path.c_str(), &w, &h, &n, 4);
+                if (!px) { std::printf("[render] missing %s\n", path.c_str()); return; }
+                if (size == 0) size = w;
+                if (w != size || h != size) { stbi_image_free(px); std::printf("[render] %s has wrong size\n", path.c_str()); return; }
+                if (L == 0) glTexImage3D(GL_TEXTURE_2D_ARRAY, 0, mi == 0 ? GL_SRGB8_ALPHA8 : GL_RGBA8, size, size, kLayers, 0, GL_RGBA, GL_UNSIGNED_BYTE, nullptr);
+                glTexSubImage3D(GL_TEXTURE_2D_ARRAY, 0, 0, 0, L, size, size, 1, GL_RGBA, GL_UNSIGNED_BYTE, px);
+                if (mi == 0) {  // mean linear color, used to turn albedo into a tintable detail map
+                    double acc[3] = {0, 0, 0};
+                    int cnt = 0;
+                    for (int i = 0; i < size * size; i += 37, cnt++)
+                        for (int c = 0; c < 3; c++) acc[c] += std::pow(px[i * 4 + c] / 255.0, 2.2);
+                    for (int c = 0; c < 3; c++) layerMean_[L * 3 + c] = (float)(acc[c] / cnt);
+                }
+                stbi_image_free(px);
+            }
+            glGenerateMipmap(GL_TEXTURE_2D_ARRAY);
+            glTexParameteri(GL_TEXTURE_2D_ARRAY, GL_TEXTURE_MIN_FILTER, GL_LINEAR_MIPMAP_LINEAR);
+            glTexParameteri(GL_TEXTURE_2D_ARRAY, GL_TEXTURE_MAG_FILTER, GL_LINEAR);
+            glTexParameteri(GL_TEXTURE_2D_ARRAY, GL_TEXTURE_WRAP_S, GL_REPEAT);
+            glTexParameteri(GL_TEXTURE_2D_ARRAY, GL_TEXTURE_WRAP_T, GL_REPEAT);
+            glTexParameterf(GL_TEXTURE_2D_ARRAY, 0x84FE /* GL_TEXTURE_MAX_ANISOTROPY */, 8.f);
+            glGetError();  // anisotropy is optional
+        }
+        texLayers_ = kLayers;
+        std::printf("[render] loaded %d PBR texture layers (%dx%d) from %s\n", kLayers, size, size, dir.c_str());
+    }
     std::vector<StaticChunk> chunks_;
 };
 

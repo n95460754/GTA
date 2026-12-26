@@ -12,7 +12,7 @@ class Platform;
 enum Material : int {
     MAT_STD = 0, MAT_BUILDING = 1, MAT_EMISSIVE = 2, MAT_PAINT = 3, MAT_GLASS = 4, MAT_FOLIAGE = 5,
     MAT_ROAD = 6, MAT_INTERSECTION = 7, MAT_WATER = 8, MAT_GROUND = 9, MAT_SIDEWALK = 10, MAT_SKIN = 11,
-    MAT_RUNWAY = 12, MAT_METAL = 13
+    MAT_RUNWAY = 12, MAT_METAL = 13, MAT_BARK = 14, MAT_ROOF = 15
 };
 
 // 3x4 affine transform rows + color (rgb, w = material + seed fraction).
@@ -69,6 +69,8 @@ struct FrameParams {
     float renderScale = 1.f;
     float exposure = 1.f;
     float saturation = 1.f;
+    bool textures = true;   // photo-scanned PBR texture layers (if found on disk)
+    bool ssao = true;       // screen-space ambient occlusion
 };
 
 struct Vert2D { float x, y, u, v; float r, g, b, a; };

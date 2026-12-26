@@ -3,6 +3,8 @@
 #include <SDL.h>
 #include <cstdio>
 #include <cstring>
+#include <cmath>
+#include <cstdlib>
 
 namespace tw {
 
@@ -100,11 +102,12 @@ public:
             switch (e.type) {
                 case SDL_QUIT: in.quitRequested = true; break;
                 case SDL_KEYDOWN: {
+                    in.usingGamepad = false;
                     Key k = mapScancode(e.key.keysym.scancode);
                     if (k != Key::Unknown) { if (!e.key.repeat) in.pressed[(int)k] = true; in.down[(int)k] = true; }
                 } break;
                 case SDL_KEYUP: { Key k = mapScancode(e.key.keysym.scancode); if (k != Key::Unknown) in.down[(int)k] = false; } break;
-                case SDL_MOUSEMOTION: in.mouseDX += (float)e.motion.xrel; in.mouseDY += (float)e.motion.yrel; break;
+                case SDL_MOUSEMOTION: if (std::abs(e.motion.xrel) + std::abs(e.motion.yrel) > 2) in.usingGamepad = false; in.mouseDX += (float)e.motion.xrel; in.mouseDY += (float)e.motion.yrel; break;
                 case SDL_MOUSEBUTTONDOWN:
                     if (e.button.button == SDL_BUTTON_LEFT) { in.mouseLeft = true; in.mouseLeftPressed = true; }
                     if (e.button.button == SDL_BUTTON_RIGHT) in.mouseRight = true;
@@ -118,7 +121,7 @@ public:
                 case SDL_CONTROLLERDEVICEREMOVED:
                     if (pad_ && e.cdevice.which == SDL_JoystickInstanceID(SDL_GameControllerGetJoystick(pad_))) { SDL_GameControllerClose(pad_); pad_ = nullptr; }
                     break;
-                case SDL_CONTROLLERBUTTONDOWN: { int b = mapPadButton(e.cbutton.button); if (b >= 0) { in.padPressed[b] = true; in.padDown[b] = true; } } break;
+                case SDL_CONTROLLERBUTTONDOWN: { in.usingGamepad = true; int b = mapPadButton(e.cbutton.button); if (b >= 0) { in.padPressed[b] = true; in.padDown[b] = true; } } break;
                 case SDL_CONTROLLERBUTTONUP: { int b = mapPadButton(e.cbutton.button); if (b >= 0) in.padDown[b] = false; } break;
                 case SDL_WINDOWEVENT:
                     if (e.window.event == SDL_WINDOWEVENT_FOCUS_LOST) {
@@ -138,6 +141,9 @@ public:
             in.padLX = ax(SDL_CONTROLLER_AXIS_LEFTX); in.padLY = ax(SDL_CONTROLLER_AXIS_LEFTY);
             in.padRX = ax(SDL_CONTROLLER_AXIS_RIGHTX); in.padRY = ax(SDL_CONTROLLER_AXIS_RIGHTY);
             in.padLT = ax(SDL_CONTROLLER_AXIS_TRIGGERLEFT); in.padRT = ax(SDL_CONTROLLER_AXIS_TRIGGERRIGHT);
+            if (std::fabs(in.padLX) + std::fabs(in.padLY) + std::fabs(in.padRX) + std::fabs(in.padRY) + in.padLT + in.padRT > 0.3f) in.usingGamepad = true;
+            const char* nm = SDL_GameControllerName(pad_);
+            in.padName = nm ? nm : "Controller";
         }
     }
     void swapBuffers() override { if (window_) SDL_GL_SwapWindow(window_); }
@@ -149,6 +155,12 @@ public:
     void* glGetProc(const char* name) override { return SDL_GL_GetProcAddress(name); }
     std::string userDataPath() const override {
         char* p = SDL_GetPrefPath("NextGenOpenWorld", "SolmarBay");
+        std::string s = p ? p : "./";
+        if (p) SDL_free(p);
+        return s;
+    }
+    std::string basePath() const override {
+        char* p = SDL_GetBasePath();
         std::string s = p ? p : "./";
         if (p) SDL_free(p);
         return s;
@@ -168,6 +180,10 @@ public:
     void lockAudio() override { if (dev_) SDL_LockAudioDevice(dev_); }
     void unlockAudio() override { if (dev_) SDL_UnlockAudioDevice(dev_); }
     GraphicsApi actualApi() const override { return api_; }
+    void rumble(float low, float high, int ms) override {
+        if (pad_) SDL_GameControllerRumble(pad_, (Uint16)(clampf01(low) * 65535.f), (Uint16)(clampf01(high) * 65535.f), (Uint32)ms);
+    }
+    static float clampf01(float v) { return v < 0 ? 0 : v > 1 ? 1 : v; }
     void setFullscreen(bool fs) override { if (window_) SDL_SetWindowFullscreen(window_, fs ? SDL_WINDOW_FULLSCREEN_DESKTOP : 0); }
 
 private:

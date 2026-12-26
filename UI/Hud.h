@@ -20,6 +20,7 @@ struct HudContext {
     float renderScale = 1;
     std::string saveStatus;
     float titleTime = 0;
+    bool gamepad = false;   // show controller button prompts
 };
 
 class Hud {

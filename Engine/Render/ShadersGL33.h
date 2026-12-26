@@ -50,6 +50,11 @@ uniform vec4 uLightCol[32];
 uniform int uSpotOn;
 uniform vec3 uSpotPos, uSpotDir, uSpotCol;
 uniform float uSpotCos;
+uniform sampler2DArray uAlbedoArr;
+uniform sampler2DArray uNormalArr;
+uniform sampler2DArray uRoughArr;
+uniform int uTexOn;
+uniform vec3 uLayerMean[12];
 
 float hash12(vec2 p){ vec3 p3 = fract(vec3(p.xyx)*0.1031); p3 += dot(p3, p3.yzx+33.33); return fract((p3.x+p3.y)*p3.z); }
 float noise(vec2 p){ vec2 i=floor(p), f=fract(p); f=f*f*(3.0-2.0*f);
@@ -82,6 +87,7 @@ void main(){
     vec3 emit = vec3(0.0);
     vec3 an = abs(vLocalN);
     bool top = vLocalN.y > 0.5;
+    bool facade = false;
 
     if (m == 1.0) {
         if (an.y < 0.5) {
@@ -103,6 +109,7 @@ void main(){
                 vec3 wc = mix(vec3(1.0,0.75,0.45), vec3(0.7,0.85,1.0), step(0.86, h));
                 emit = wc * lit * uNight * 1.6;
             } else {
+                facade = true;
                 albedo *= 0.88 + 0.12*step(0.5, fract(cell.y*0.5));
                 albedo *= 0.82 + 0.18*noise(vec2((vWorld.x + vWorld.z)*0.35, vWorld.y*0.04));
             }
@@ -160,6 +167,48 @@ void main(){
         rough = 0.3; f0 = 0.4; refl = 0.35;
     } else if (m == 11.0) {
         rough = 0.6; f0 = 0.03;
+    }
+
+    // ---- Photo-scanned PBR layers (CC0, Poly Haven): albedo detail, normal and roughness maps ----
+    if (uTexOn == 1) {
+        int layer = -1; float tile = 3.0; float strength = 1.0;
+        vec3 lc = vCol.rgb;
+        if ((m == 6.0 || m == 7.0 || m == 12.0) && top) { layer = 0; tile = 5.0; }
+        else if (m == 10.0) { layer = top ? 1 : 9; tile = top ? 2.5 : 2.0; }
+        else if (m == 9.0) {
+            if (lc.r > lc.g && lc.g > lc.b && lc.r - lc.b > 0.25) { layer = 2; tile = 4.0; }
+            else if (lc.g > lc.r) { layer = 3; tile = 3.0; }
+            else { layer = 9; tile = 4.0; }
+        }
+        else if (m == 1.0 && top) { layer = 9; tile = 4.0; }
+        else if (m == 1.0 && facade) {
+            layer = seed < 0.2 ? 4 : seed < 0.4 ? 10 : seed < 0.6 ? 5 : (vScale.y < 30.0 ? 6 : 9);
+            tile = layer == 6 ? 2.5 : 3.5; strength = 0.9;
+        }
+        else if (m == 14.0) { layer = 7; tile = 1.2; }
+        else if (m == 13.0) { layer = 8; tile = 2.0; strength = 0.7; }
+        else if (m == 15.0) { layer = 11; tile = 2.0; }
+        if (layer >= 0) {
+            vec2 uv;
+            vec3 T, Bt;
+            vec3 Ng = normalize(vNrm);
+            if (an.y > 0.5) { uv = vWorld.xz / tile; T = vec3(1.0, 0.0, 0.0); Bt = vec3(0.0, 0.0, 1.0); }
+            else {
+                float fc = an.x > 0.5 ? vLocal.z : vLocal.x;
+                uv = vec2(fc, vLocal.y + vScale.y * 0.5) / tile;
+                T = normalize(cross(vec3(0.0, 1.0, 0.0), Ng)); Bt = vec3(0.0, 1.0, 0.0);
+                if (length(T) < 0.5) T = vec3(1.0, 0.0, 0.0);
+            }
+            vec3 tex = texture(uAlbedoArr, vec3(uv, float(layer))).rgb;
+            vec3 detail = tex / max(uLayerMean[layer], vec3(0.02));
+            detail *= 0.85 + 0.3 * noise(vWorld.xz * 0.04 + vWorld.y * 0.03);  // break up tiling
+            albedo = clamp(albedo * mix(vec3(1.0), detail, strength), 0.0, 1.0);
+            vec3 nm = texture(uNormalArr, vec3(uv, float(layer))).xyz * 2.0 - 1.0;
+            nm.xy *= 0.9 * strength;
+            N = normalize(T * nm.x + Bt * nm.y + Ng * max(nm.z, 0.2));
+            float tr = texture(uRoughArr, vec3(uv, float(layer))).r;
+            rough = mix(rough, clamp(tr, 0.05, 1.0), 0.75);
+        }
     }
 
     float wetMask = (top && (m==6.0||m==7.0||m==10.0||m==12.0||m==9.0)) ? uWet : uWet*0.35;
@@ -298,6 +347,42 @@ void main(){
 }
 )GLSL";
 
+static const char* kSsaoFS = R"GLSL(
+#version 330 core
+in vec2 vUV; out vec4 oColor;
+uniform sampler2D uDepth;
+uniform mat4 uProj;
+uniform mat4 uInvProj;
+vec3 viewPos(vec2 uv){ float d = texture(uDepth, uv).r*2.0-1.0; vec4 p = uInvProj*vec4(uv*2.0-1.0, d, 1.0); return p.xyz/p.w; }
+float hash(vec2 p){ vec3 p3 = fract(vec3(p.xyx)*0.1031); p3 += dot(p3, p3.yzx+33.33); return fract((p3.x+p3.y)*p3.z); }
+void main(){
+    if (texture(uDepth, vUV).r >= 0.99999) { oColor = vec4(1.0); return; }
+    vec3 P = viewPos(vUV);
+    vec3 N = normalize(cross(dFdx(P), dFdy(P)));
+    float a = hash(gl_FragCoord.xy) * 6.2831853;
+    vec3 rv = vec3(cos(a), sin(a), 0.0);
+    vec3 T = normalize(rv - N*dot(rv, N));
+    vec3 B = cross(N, T);
+    float radius = clamp(-P.z * 0.035, 0.35, 2.2);
+    float occ = 0.0;
+    for (int i = 0; i < 12; i++) {
+        float fi = float(i);
+        vec3 k = normalize(vec3(hash(vec2(fi, 1.3))*2.0-1.0, hash(vec2(fi, 7.1))*2.0-1.0, hash(vec2(fi, 3.7))*0.9+0.1));
+        float sc = (fi + 1.0) / 12.0;
+        k *= mix(0.15, 1.0, sc*sc);
+        vec3 S = P + (T*k.x + B*k.y + N*k.z) * radius;
+        vec4 o = uProj * vec4(S, 1.0);
+        vec2 suv = o.xy / o.w * 0.5 + 0.5;
+        if (suv.x < 0.0 || suv.x > 1.0 || suv.y < 0.0 || suv.y > 1.0) continue;
+        float sz = viewPos(suv).z;
+        float range = smoothstep(0.0, 1.0, radius / max(abs(P.z - sz), 1e-3));
+        occ += (sz >= S.z + 0.03 ? 1.0 : 0.0) * range;
+    }
+    float ao = 1.0 - occ / 12.0;
+    oColor = vec4(ao, ao, ao, 1.0);
+}
+)GLSL";
+
 static const char* kBrightFS = R"GLSL(
 #version 330 core
 in vec2 vUV; out vec4 oColor;
@@ -333,11 +418,20 @@ uniform float uBloomStr, uExposure, uSat, uTime;
 uniform vec2 uSunUV;
 uniform float uSunVis;
 uniform vec3 uSunCol;
+uniform sampler2D uAO;
+uniform int uAOOn;
 vec3 aces(vec3 x){ return clamp((x*(2.51*x+0.03))/(x*(2.43*x+0.59)+0.14), 0.0, 1.0); }
 void main(){
     vec2 q0 = vUV - 0.5;
     float ca = dot(q0, q0) * 0.006;
     vec3 c = vec3(texture(uScene, vUV + q0*ca).r, texture(uScene, vUV).g, texture(uScene, vUV - q0*ca).b);
+    if (uAOOn == 1) {
+        vec2 ts = 1.0 / vec2(textureSize(uAO, 0));
+        float ao = texture(uAO, vUV).r * 0.4;
+        ao += (texture(uAO, vUV + vec2(ts.x, ts.y)).r + texture(uAO, vUV + vec2(-ts.x, ts.y)).r +
+               texture(uAO, vUV + vec2(ts.x, -ts.y)).r + texture(uAO, vUV + vec2(-ts.x, -ts.y)).r) * 0.15;
+        c *= mix(1.0, ao, 0.85);
+    }
     c += texture(uBloom, vUV).rgb * uBloomStr;
     if (uSunVis > 0.001) {  // screen-space light shafts: march towards the sun through sky pixels
         vec2 dlt = (uSunUV - vUV) / 40.0;

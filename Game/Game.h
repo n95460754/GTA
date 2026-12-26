@@ -13,6 +13,8 @@ namespace tw {
 // Abstract input actions, mapped from keyboard/mouse and gamepad.
 struct Controls {
     float moveX = 0, moveY = 0, lookX = 0, lookY = 0;
+    float padLookX = 0, padLookY = 0;  // right stick after deadzone + response curve (-1..1)
+    bool gamepad = false, back = false;
     float throttle = 0, brake = 0, steer = 0, lift = 0;
     bool sprint = false, jump = false, enterExit = false, interact = false, fire = false, firePressed = false, aim = false;
     bool handbrake = false, horn = false, camToggle = false, radio = false, map = false, pause = false, taxi = false;
@@ -47,7 +49,11 @@ public:
 
 private:
     bool initPlatform(const LaunchOptions& opt);
+public:
+    static Controls mapControls(const InputState& in, float& stickLatch);
+private:
     Controls readControls(const InputState& in);
+    void controllerFeedback(float prevHealth);
     void updatePlayerOnFoot(float dt, const Controls& c);
     void updatePlayerVehicle(float dt, const Controls& c);
     void tryEnterExit();
@@ -75,6 +81,8 @@ private:
     Screen screen_ = Screen::Title;
     std::string userPath_;
     float camLookTimer_ = 0;
+    float stickLatch_ = 0;
+    float rumbleHealth_ = 100;
     float footstepTimer_ = 0;
     float dynScale_ = 1.f;
     std::vector<int> spotState_;

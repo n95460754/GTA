@@ -16,7 +16,7 @@ Legend: ✅ done · 🟡 partial · ⬜ not started
 | 8 | Graphics & audio | 🟡 | HDR/shadows/bloom/wet roads, synthesized audio + 3 radio stations. Missing: real meshes, skeletal animation, voice |
 | 9 | Save system & UI | ✅ | Save/load, HUD, minimap, map, pause menu |
 | 10 | Platform compatibility | 🟡 | Linux tested; Windows x64/x86 builds; legacy GL 1.1 renderer. Missing: real-hardware Windows tests, Win32 retro backend |
-| 11 | Testing & optimization | 🟡 | 479 unit checks + headless self-test + screenshot capture. Missing: GPU profiling, CI pipeline |
+| 11 | Testing & optimization | 🟡 | 488 unit checks + headless self-test + screenshot capture. Missing: GPU profiling, CI pipeline |
 | 12 | Packaging & installation | 🟡 | `cmake --install`, Windows folder build. Missing: AppImage, installer |
 
 ## Next milestones

@@ -291,7 +291,7 @@ struct Builder {
             Mat3 R = Mat3::rotY(yaw + i * 0.4f) * Mat3::rotX(lean * 1.6f * t);
             float w = 0.5f - 0.18f * t;
             float shade = (i % 2) ? 0.9f : 1.f;
-            propR(R, c, Vec3(w, h / segs + 0.05f, w), C(0.56f * shade, 0.47f * shade, 0.36f * shade, MAT_STD));
+            propR(R, c, Vec3(w, h / segs + 0.05f, w), C(0.62f * shade, 0.53f * shade, 0.42f * shade, MAT_BARK));
         }
         p = base + Vec3(0, h, 0) + dir * (lean * h);
         int fronds = 11;
@@ -312,7 +312,7 @@ struct Builder {
     }
     void tree(const Vec3& base, float h, const Vec3& leaf) {
         float yaw = rng.range(0, TAU);
-        prop(base + Vec3(0, h * 0.3f, 0), Vec3(0.5f, h * 0.6f, 0.5f), yaw, C(0.40f, 0.30f, 0.20f, MAT_STD));
+        prop(base + Vec3(0, h * 0.3f, 0), Vec3(0.5f, h * 0.6f, 0.5f), yaw, C(0.45f, 0.36f, 0.27f, MAT_BARK));
         for (int i = 0; i < 3; i++) {
             float s = h * rng.range(0.35f, 0.55f);
             Vec3 off(rng.range(-0.8f, 0.8f), h * (0.6f + 0.15f * i), rng.range(-0.8f, 0.8f));
@@ -321,7 +321,7 @@ struct Builder {
         o.cols.push_back({base - Vec3(0.3f, 0, 0.3f), base + Vec3(0.3f, h, 0.3f), COL_SOLID | COL_PROP});
     }
     void pine(const Vec3& base, float h) {
-        prop(base + Vec3(0, h * 0.35f, 0), Vec3(0.45f, h * 0.7f, 0.45f), 0, C(0.35f, 0.25f, 0.18f, MAT_STD));
+        prop(base + Vec3(0, h * 0.35f, 0), Vec3(0.45f, h * 0.7f, 0.45f), 0, C(0.42f, 0.32f, 0.24f, MAT_BARK));
         for (int i = 0; i < 3; i++) {
             float s = h * (0.45f - i * 0.11f);
             prop(base + Vec3(0, h * (0.35f + i * 0.2f), 0), Vec3(s, h * 0.25f, s), rng.range(0, TAU), C(0.10f, 0.30f + rng.f() * 0.06f, 0.14f, MAT_FOLIAGE));
@@ -465,7 +465,7 @@ void genHouses(Builder& b, float bx0, float bz0, float bs, bool big, District d)
         Vec3 s = rotated ? Vec3(dd, ht, w) : Vec3(w, ht, dd);
         b.building(Vec3(cx, ht * 0.5f + 0.1f, cz), s, C(col.x, col.y, col.z, MAT_BUILDING, rng.f() * 0.5f));
         Vec3 roof = kPastels[rng.irange(0, 7)] * 0.55f;
-        b.majorBox(Vec3(cx, ht + 0.25f, cz), s + Vec3(1.0f, 0.5f - s.y, 1.0f), 0, C(roof.x, roof.y, roof.z, MAT_STD));
+        b.majorBox(Vec3(cx, ht + 0.25f, cz), s + Vec3(1.0f, 0.5f - s.y, 1.0f), 0, C(0.75f + roof.x * 0.3f, 0.45f + roof.y * 0.2f, 0.35f + roof.z * 0.2f, MAT_ROOF));
         // Driveway parking spot towards the street.
         Vec3 f = forwardFromYaw(yawFront);
         Vec3 r = rightFromYaw(yawFront);

@@ -27,6 +27,8 @@ struct InputState {
     bool padDown[(int)PadButton::Count] = {};
     bool padPressed[(int)PadButton::Count] = {};
     bool quitRequested = false;
+    bool usingGamepad = false;   // last input came from a controller (drives on-screen prompts)
+    std::string padName;
     bool focusLost = false;
 
     bool isDown(Key k) const { return down[(int)k]; }
@@ -64,12 +66,15 @@ public:
     virtual void setMouseCaptured(bool captured) = 0;
     virtual void* glGetProc(const char* name) = 0;
     virtual std::string userDataPath() const = 0;  // writable dir, ends with '/'
+    virtual std::string basePath() const = 0;      // directory of the executable, ends with '/'
     virtual bool startAudio(int sampleRate, AudioCallback cb) = 0;
     virtual void stopAudio() = 0;
     virtual void lockAudio() = 0;
     virtual void unlockAudio() = 0;
     virtual GraphicsApi actualApi() const = 0;
     virtual void setFullscreen(bool fs) = 0;
+    // Controller vibration: low/high frequency motor strength 0..1 for `ms` milliseconds.
+    virtual void rumble(float low, float high, int ms) = 0;
 };
 
 Platform* createPlatform();  // factory implemented by the active backend

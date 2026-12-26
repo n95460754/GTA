@@ -1,6 +1,12 @@
 # Assets
 
-Today **every asset is generated procedurally at runtime**:
+Geometry, music and sound are generated procedurally. Surfaces use **photo-scanned PBR textures**
+(color + normal + roughness, 1024², 12 materials) from [Poly Haven](https://polyhaven.com), released as
+**CC0 / public domain**. They live in `Assets/Textures/`, are listed in
+[Textures/CREDITS.md](Textures/CREDITS.md) and can be re-downloaded with `Tools/fetch_textures.py`.
+If the folder is missing, the game falls back to procedural materials.
+
+Procedural parts:
 
 | Asset type | Source |
 |---|---|

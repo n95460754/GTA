@@ -19,6 +19,8 @@ void Settings::applyProfile(QualityProfile p) {
     profile = p;
     legacyRenderer = false;
     dynamicResolution = true;
+    textures = true;
+    ssao = p == QualityProfile::Ultra || p == QualityProfile::High || p == QualityProfile::Medium;
     switch (p) {
         case QualityProfile::Ultra:
             drawDistance = 1500; lodDistance = 650; shadows = true; shadowRes = 4096; bloom = true; renderScale = 1.0f;
@@ -34,7 +36,7 @@ void Settings::applyProfile(QualityProfile p) {
             maxTraffic = 18; maxPeds = 24; maxLights = 8; worldDetail = 1; break;
         case QualityProfile::Legacy:
             drawDistance = 380; lodDistance = 150; shadows = false; shadowRes = 512; bloom = false; renderScale = 1.0f;
-            maxTraffic = 10; maxPeds = 12; maxLights = 0; worldDetail = 0; legacyRenderer = true; dynamicResolution = false; break;
+            maxTraffic = 10; maxPeds = 12; maxLights = 0; worldDetail = 0; legacyRenderer = true; textures = false; dynamicResolution = false; break;
         default: break;
     }
 }
@@ -58,6 +60,7 @@ bool Settings::load(const std::string& path) {
         else if (k == "width") width = (int)fv;
         else if (k == "height") height = (int)fv;
         else if (k == "vsync") vsync = fv != 0;
+        else if (k == "vibration") vibration = fv != 0;
         else if (k == "dynamic_resolution") dynamicResolution = fv != 0;
     }
     return true;
@@ -76,6 +79,7 @@ bool Settings::save(const std::string& path) const {
     f << "fullscreen=" << (fullscreen ? 1 : 0) << "\n";
     f << "width=" << width << "\nheight=" << height << "\n";
     f << "vsync=" << (vsync ? 1 : 0) << "\n";
+    f << "vibration=" << (vibration ? 1 : 0) << "\n";
     f << "dynamic_resolution=" << (dynamicResolution ? 1 : 0) << "\n";
     return true;
 }

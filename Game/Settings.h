@@ -20,6 +20,7 @@ struct Settings {
     int maxTraffic = 40, maxPeds = 55, maxLights = 24;
     int worldDetail = 2;
     bool legacyRenderer = false;
+    bool textures = true, ssao = true;
     // User preferences
     float mouseSensitivity = 1.0f;
     bool invertY = false;
@@ -27,6 +28,7 @@ struct Settings {
     bool fullscreen = false;
     int width = 1280, height = 720;
     bool vsync = true;
+    bool vibration = true;
 
     void applyProfile(QualityProfile p);
     bool load(const std::string& path);

@@ -195,6 +195,15 @@ void Hud::drawWorldText(World& w, UI2D& ui, const HudContext& ctx, float s) {
     }
 }
 
+// Swap keyboard prompts for controller buttons when a gamepad is in use.
+static std::string prompt(const std::string& s, bool pad) {
+    if (!pad) return s;
+    std::string r = s;
+    auto sub = [&](const std::string& a, const std::string& b) { size_t p; while ((p = r.find(a)) != std::string::npos) r.replace(p, a.size(), b); };
+    sub("PRESS E", "PRESS [X]"); sub("(F)", "([Y])"); sub("PRESS ENTER", "PRESS [A]"); sub("F9 TO LOAD", "[Y] TO LOAD"); sub("ESC TO QUIT", "[B] TO QUIT");
+    return r;
+}
+
 void Hud::draw(World& w, UI2D& ui, const HudContext& ctx) {
     float s = std::max(1.f, std::floor(ctx.height / 300.f));  // pixel scale for text
     float W = (float)ctx.width, H = (float)ctx.height;
@@ -205,7 +214,7 @@ void Hud::draw(World& w, UI2D& ui, const HudContext& ctx) {
         float big = s * 3.f;
         ui.text(W * 0.5f, H * 0.28f, "NEXT GEN OPEN WORLD", big + s, Vec4(1.f, 0.45f + 0.1f * std::sin(t * 2.f), 0.8f, 1), 1);
         ui.text(W * 0.5f, H * 0.28f + 14 * big, "SOLMAR BAY", big, kCyan, 1);
-        ui.text(W * 0.5f, H * 0.62f, std::fmod(t, 1.2f) < 0.8f ? "PRESS ENTER TO START" : "", s * 2.f, kWhite, 1);
+        ui.text(W * 0.5f, H * 0.62f, std::fmod(t, 1.2f) < 0.8f ? (ctx.gamepad ? "PRESS [A] OR [START]" : "PRESS ENTER TO START") : "", s * 2.f, kWhite, 1);
         ui.text(W * 0.5f, H * 0.62f + 20 * s, "F9 TO LOAD YOUR SAVE    ESC TO QUIT", s * 1.5f, Vec4(1, 1, 1, 0.75f), 1);
         ui.text(W * 0.5f, H - 16 * s, "ORIGINAL PROTOTYPE - CUSTOM TIDEWATER ENGINE", s, Vec4(1, 1, 1, 0.5f), 1);
         return;
@@ -284,9 +293,10 @@ void Hud::draw(World& w, UI2D& ui, const HudContext& ctx) {
 
     // ---- Help / notifications ----
     if (w.helpTimer > 0 && !w.helpText.empty()) {
-        float tw = UI2D::textWidth(w.helpText, s * 1.5f);
+        std::string ht = prompt(w.helpText, ctx.gamepad);
+        float tw = UI2D::textWidth(ht, s * 1.5f);
         ui.rect(14 * s, 12 * s, tw + 12 * s, 16 * s, kPanel);
-        ui.text(20 * s, 16 * s, w.helpText, s * 1.5f, kWhite);
+        ui.text(20 * s, 16 * s, ht, s * 1.5f, kWhite);
     }
     float ny = 36 * s;
     for (const Notification& n : w.notes) {
@@ -366,7 +376,8 @@ void Hud::draw(World& w, UI2D& ui, const HudContext& ctx) {
             "HELI: SPACE UP, CTRL DOWN   ",
             "V CAMERA (1ST/3RD PERSON)   R3",
             "R RADIO STATION             DPAD RIGHT",
-            "T TAXI JOB (IN A TAXI)      ",
+            "T TAXI JOB (IN A TAXI)      DPAD LEFT",
+            "MENUS: ARROWS/ENTER/ESC     STICK/DPAD, A, B",
             "M MAP   F3 STATS   F5 QUICKSAVE   F9 LOAD",
             "ESC PAUSE MENU              START",
         };

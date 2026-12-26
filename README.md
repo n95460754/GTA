@@ -8,13 +8,13 @@
 <a href="https://github.com/n95460754/GTA/releases/latest"><img src="Documentation/media/btn-windows32.svg" alt="Download for Windows (32-bit)" width="230"></a>
 <a href="BUILDING.md"><img src="Documentation/media/btn-linux.svg" alt="Build on Linux" width="230"></a>
 
-![version](https://img.shields.io/badge/version-0.2.0-ee3f7c?style=flat-square&labelColor=160a2e)
+![version](https://img.shields.io/badge/version-0.3.0-ee3f7c?style=flat-square&labelColor=160a2e)
 ![platforms](https://img.shields.io/badge/platforms-Windows%20%7C%20Linux-7c3fd6?style=flat-square&labelColor=160a2e)
 ![engine](https://img.shields.io/badge/engine-custom%20C%2B%2B17-f58a2e?style=flat-square&labelColor=160a2e)
 ![graphics](https://img.shields.io/badge/graphics-OpenGL%203.3%20%2B%201.1-5fb3ff?style=flat-square&labelColor=160a2e)
-![tests](https://img.shields.io/badge/tests-479%20checks%20%2B%20gameplay%20self--test-3fd67c?style=flat-square&labelColor=160a2e)
+![tests](https://img.shields.io/badge/tests-488%20checks%20%2B%20gameplay%20self--test-3fd67c?style=flat-square&labelColor=160a2e)
 
-<img src="Documentation/screenshots/02_ocean_strip_night.jpg" alt="Driving down the Ocean Strip at night under neon signs and palm trees" width="860">
+<img src="Documentation/screenshots/03_ocean_strip_night.jpg" alt="Driving down the Ocean Strip at night under neon signs and palm trees" width="860">
 
 [What's inside](#whats-inside) · [Download & play](#download--play) · [Controls](#controls) · [Story](#story) · [Graphics](#graphics) · [Platforms](#platforms) · [For developers](#for-developers)
 
@@ -28,16 +28,16 @@
 
 <table>
 <tr>
-<td width="50%" valign="top"><img src="Documentation/screenshots/01_ocean_strip_day.jpg" alt="Ocean Strip by day"><br><b>A living city</b><br>12 districts on a 2.8 km map: downtown towers, the art-deco Ocean Strip, beaches, a port, an airport, swamps, forest, a small town and an island reached by a causeway.</td>
-<td width="50%" valign="top"><img src="Documentation/screenshots/03_storm_wet_roads.jpg" alt="Storm with rain and wet roads"><br><b>Day, night and weather</b><br>A full 24-hour cycle plus clear, cloudy, rain, storm and fog. Roads get wet and reflective, people open umbrellas, and lightning lights up the sky.</td>
+<td width="50%" valign="top"><img src="Documentation/screenshots/02_ocean_strip_afternoon.jpg" alt="Ocean Strip by day"><br><b>A living city</b><br>12 districts on a 2.8 km map: downtown towers, the art-deco Ocean Strip, beaches, a port, an airport, swamps, forest, a small town and an island reached by a causeway.</td>
+<td width="50%" valign="top"><img src="Documentation/screenshots/04_storm_wet_roads.jpg" alt="Storm with rain and wet roads"><br><b>Day, night and weather</b><br>A full 24-hour cycle plus clear, cloudy, rain, storm and fog. Roads get wet and reflective, people open umbrellas, and lightning lights up the sky.</td>
 </tr>
 <tr>
-<td valign="top"><img src="Documentation/screenshots/04_police_chase_rain.jpg" alt="Police chase in the rain"><br><b>Police that need witnesses</b><br>A 5-star system where a crime only counts if someone reports it. Police search where you were last seen, then send a helicopter with a searchlight and set up roadblocks.</td>
-<td valign="top"><img src="Documentation/screenshots/05_helicopter_dusk.jpg" alt="Helicopter over downtown at dusk"><br><b>Cars, bikes, boats, a helicopter</b><br>15 vehicle classes with drifting, damage, smoke, fire, explosions and sinking, working lights and sirens, and a first-person car interior.</td>
+<td valign="top"><img src="Documentation/screenshots/05_police_chase_rain.jpg" alt="Police chase in the rain"><br><b>Police that need witnesses</b><br>A 5-star system where a crime only counts if someone reports it. Police search where you were last seen, then send a helicopter with a searchlight and set up roadblocks.</td>
+<td valign="top"><img src="Documentation/screenshots/06_helicopter_dusk.jpg" alt="Helicopter over downtown at dusk"><br><b>Cars, bikes, boats, a helicopter</b><br>15 vehicle classes with drifting, damage, smoke, fire, explosions and sinking, working lights and sirens, and a first-person car interior.</td>
 </tr>
 <tr>
-<td valign="top"><img src="Documentation/screenshots/07_penthouse_interior.jpg" alt="Penthouse interior"><br><b>Property and shops</b><br>Buy a penthouse on top of a 132 m tower, change outfits, eat to heal, buy ammo and armor, repair and upgrade your car, or drive a taxi.</td>
-<td valign="top"><img src="Documentation/screenshots/06_beach_sunrise.jpg" alt="Sunrise on Solmar Beach"><br><b>Sound and radio</b><br>Every sound is synthesized by the game: engines, sirens, rain, waves and three original radio stations.</td>
+<td valign="top"><img src="Documentation/screenshots/08_penthouse_interior.jpg" alt="Penthouse interior"><br><b>Property and shops</b><br>Buy a penthouse on top of a 132 m tower, change outfits, eat to heal, buy ammo and armor, repair and upgrade your car, or drive a taxi.</td>
+<td valign="top"><img src="Documentation/screenshots/07_beach_sunrise.jpg" alt="Sunrise on Solmar Beach"><br><b>Sound and radio</b><br>Every sound is synthesized by the game: engines, sirens, rain, waves and three original radio stations.</td>
 </tr>
 </table>
 
@@ -79,11 +79,27 @@ sudo apt install build-essential cmake ninja-build libsdl2-dev libgl1-mesa-dev
 | Helicopter up / down | Space / Ctrl | A / B |
 | 1st / 3rd person | V | R3 |
 | Radio station | R | D-pad right |
-| Taxi job (in a taxi) | T | — |
+| Taxi job (in a taxi) | T | D-pad left |
+| Back / close menu | Esc | B |
 | Map / pause menu | M / Esc | Back / Start |
 | Quick save / load / FPS stats | F5 / F9 / F3 | — |
 
 <a id="story"></a>
+### Controllers
+
+Xbox, PlayStation, Switch Pro and most other USB/Bluetooth gamepads work with no setup and can be
+plugged in while playing:
+
+- analog throttle and brake on the triggers
+- smooth right-stick camera with a precision curve
+- gentle aim assist when aiming with a controller
+- **vibration** on crashes, gunshots, explosions, thunder, taking damage, off-road driving and handbrake
+  turns
+- menus work fully with the stick, D-pad, A and B
+- on-screen prompts switch to controller buttons automatically
+
+Turn vibration off with `vibration=0` in `settings.ini`.
+
 ## Story
 
 Cal Reyes comes back to Solmar Bay after five years. Marisol Vega, who runs the Sunrise Diner on the Ocean
@@ -105,6 +121,11 @@ There is also a taxi job, a Runway Sprint time trial and shops all over the map.
 
 The modern renderer (OpenGL 3.3) uses:
 
+- **Photo-scanned PBR textures** (CC0, from [Poly Haven](https://polyhaven.com)): asphalt, paving, sand,
+  grass, stucco, plaster, brick, concrete, metal, bark and roof tiles, each with color, normal and
+  roughness maps
+- **SSAO** (screen-space ambient occlusion) for contact shadows in corners and under cars
+
 - HDR lighting with a cinematic color grade
 - Sun shadows
 - Light shafts through buildings and palms, and haze that turns golden near the sun
@@ -116,7 +137,7 @@ The modern renderer (OpenGL 3.3) uses:
 - Dynamic resolution, five quality profiles (Ultra → Legacy) and a separate OpenGL 1.1 renderer for old PCs
 
 **About realism:** GTA VI is made by more than 1,000 people over many years, with scanned 3D models and
-motion capture. This game is made by one developer, so everything is generated by code in a stylized look.
+motion capture. This game is made by one developer, so the shapes are generated by code. The surfaces use real photo-scanned textures.
 It has the same kinds of **systems** (traffic, witnesses, police, missions, weather, property), but not the
 same photoreal artwork. See [ROADMAP.md](ROADMAP.md) for what comes next.
 
@@ -138,7 +159,7 @@ The full matrix is in [PLATFORM_SUPPORT.md](PLATFORM_SUPPORT.md).
 ## For developers
 
 ```bash
-./Tools/run_tests.sh              # build + 479 unit checks + 150 s headless gameplay self-test
+./Tools/run_tests.sh              # build + 488 unit checks + 150 s headless gameplay self-test
 ./Tools/capture_screenshots.sh    # render every scene to PNG (works without a GPU)
 ./Build/package_windows.sh        # cross-compile and zip the Windows x64 + x86 versions
 ```

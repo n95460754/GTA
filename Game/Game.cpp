@@ -48,14 +48,21 @@ void Game::initWorld(uint32_t seed, int detail) {
 }
 
 // ---------------------------------------------------------------------------------------------
-Controls Game::readControls(const InputState& in) {
+Controls Game::readControls(const InputState& in) { return mapControls(in, stickLatch_); }
+
+// Pure input mapping (unit-testable). stickLatch turns left-stick flicks into single menu steps.
+Controls Game::mapControls(const InputState& in, float& stickLatch) {
     Controls c;
+    c.gamepad = in.usingGamepad;
     float kx = (in.isDown(Key::D) ? 1.f : 0.f) - (in.isDown(Key::A) ? 1.f : 0.f);
     float ky = (in.isDown(Key::W) ? 1.f : 0.f) - (in.isDown(Key::S) ? 1.f : 0.f);
     c.moveX = clampf(kx + in.padLX, -1, 1);
     c.moveY = clampf(ky - in.padLY, -1, 1);
-    c.lookX = in.mouseDX + in.padRX * 14.f;
-    c.lookY = in.mouseDY + in.padRY * 10.f;
+    c.lookX = in.mouseDX;
+    c.lookY = in.mouseDY;
+    auto curve = [](float v) { return (v < 0 ? -1.f : 1.f) * v * v; };  // fine control near centre
+    c.padLookX = curve(in.padRX);
+    c.padLookY = curve(in.padRY);
     c.throttle = std::max(in.isDown(Key::W) || in.isDown(Key::Up) ? 1.f : 0.f, in.padRT);
     c.brake = std::max(in.isDown(Key::S) || in.isDown(Key::Down) ? 1.f : 0.f, in.padLT);
     c.steer = clampf(kx + (in.isDown(Key::Right) ? 1.f : 0.f) - (in.isDown(Key::Left) ? 1.f : 0.f) + in.padLX, -1, 1);
@@ -81,6 +88,15 @@ Controls Game::readControls(const InputState& in) {
     c.menuDown = in.wasPressed(Key::Down) || in.wasPressed(Key::S) || in.padWasPressed(PadButton::DDown);
     c.menuLeft = in.wasPressed(Key::Left) || in.wasPressed(Key::A) || in.padWasPressed(PadButton::DLeft);
     c.menuRight = in.wasPressed(Key::Right) || in.wasPressed(Key::D) || in.padWasPressed(PadButton::DRight);
+    // Left stick / d-pad navigate menus (one step per flick).
+    float sy = in.padLY;
+    bool up = false, down = false;
+    if (std::fabs(sy) > 0.6f && std::fabs(stickLatch) < 0.6f) { up = sy < 0; down = sy > 0; }
+    stickLatch = sy;
+    c.menuUp = c.menuUp || up;
+    c.menuDown = c.menuDown || down;
+    c.back = in.wasPressed(Key::Escape) || in.padWasPressed(PadButton::B);
+    if (in.padWasPressed(PadButton::DLeft)) c.taxi = true;
     c.menuSelect = in.wasPressed(Key::Enter) || in.wasPressed(Key::Space) || in.wasPressed(Key::E) || in.padWasPressed(PadButton::A);
     return c;
 }
@@ -542,10 +558,27 @@ void Game::updateCamera(float dt, const Controls& c) {
     World& w = world;
     Player& p = w.player;
     float sens = 0.0026f * w.settings.mouseSensitivity;
-    if (std::fabs(c.lookX) + std::fabs(c.lookY) > 0.5f) camLookTimer_ = 1.6f;
+    if (std::fabs(c.lookX) + std::fabs(c.lookY) > 0.5f || std::fabs(c.padLookX) + std::fabs(c.padLookY) > 0.05f) camLookTimer_ = 1.6f;
     camLookTimer_ -= dt;
-    p.camYaw = wrapAngle(p.camYaw - c.lookX * sens);
-    p.camPitch = clampf(p.camPitch - c.lookY * sens * (w.settings.invertY ? -1.f : 1.f), -1.25f, 0.7f);
+    float padRate = 3.2f * w.settings.mouseSensitivity * (p.aiming ? 0.45f : 1.f);  // rad/s at full tilt
+    p.camYaw = wrapAngle(p.camYaw - c.lookX * sens - c.padLookX * padRate * dt);
+    p.camPitch = clampf(p.camPitch - (c.lookY * sens + c.padLookY * padRate * 0.7f * dt) * (w.settings.invertY ? -1.f : 1.f), -1.25f, 0.7f);
+    // Gentle aim assist for controllers: pull towards the nearest person close to the crosshair.
+    if (c.gamepad && p.aiming && p.vehicle < 0) {
+        float bestAng = 0.14f; Vec3 bestDir;
+        for (const Ped& pd : w.peds) {
+            if (!pd.active || !pd.alive() || pd.state == PedState::InVehicle) continue;
+            Vec3 to = pd.pos + Vec3(0, 1.2f, 0) - w.camPos;
+            float d = length(to);
+            if (d > 45.f || d < 1.f) continue;
+            float ang = std::acos(clampf(dot(to / d, w.camFwd), -1.f, 1.f));
+            if (ang < bestAng) { bestAng = ang; bestDir = to / d; }
+        }
+        if (bestAng < 0.14f) {
+            float targetYaw = std::atan2(bestDir.x, bestDir.z);
+            p.camYaw = wrapAngle(p.camYaw + clampf(wrapAngle(targetYaw - p.camYaw), -1.2f * dt, 1.2f * dt));
+        }
+    }
     if (c.camToggle) p.firstPerson = !p.firstPerson;
     Vec3 target, eye;
     float fov = 62.f;
@@ -638,6 +671,8 @@ void Game::buildFrame(FrameParams& fp, std::vector<BoxInstance>& dyn) {
     fp.shadows = st.shadows;
     fp.shadowRes = st.shadowRes;
     fp.bloom = st.bloom;
+    fp.textures = st.textures;
+    fp.ssao = st.ssao;
     fp.renderScale = clampf(st.renderScale * (st.dynamicResolution ? dynScale_ : 1.f), 0.4f, 1.f);
     if (w.env.lightning > 0) fp.ambSky = fp.ambSky + Vec3(0.6f, 0.65f, 0.8f) * w.env.lightning;
     Mat4 vp = fp.proj * fp.view;
@@ -799,6 +834,28 @@ void Game::buildFrame(FrameParams& fp, std::vector<BoxInstance>& dyn) {
 }
 
 // ---------------------------------------------------------------------------------------------
+// Vibration for impacts, gunfire, explosions and taking damage (consumes nothing: audio still
+// receives the same sound events afterwards).
+void Game::controllerFeedback(float prevHealth) {
+    if (!platform_ || !world.settings.vibration) return;
+    Vec3 pp = world.playerPos();
+    float low = 0, high = 0; int ms = 0;
+    for (const SoundEvent& e : world.sounds) {
+        float d = length(e.pos - pp);
+        if (e.type == SoundType::Crash && d < 12.f) { low = std::max(low, 0.4f + e.volume * 0.6f); high = std::max(high, 0.3f); ms = std::max(ms, 220); }
+        if (e.type == SoundType::Gunshot && d < 2.5f) { high = std::max(high, 0.55f); low = std::max(low, 0.15f); ms = std::max(ms, 70); }
+        if (e.type == SoundType::Explosion && d < 60.f) { float k = 1.f - d / 60.f; low = std::max(low, k); high = std::max(high, k * 0.8f); ms = std::max(ms, 600); }
+        if (e.type == SoundType::Thunder) { low = std::max(low, 0.25f); ms = std::max(ms, 400); }
+    }
+    if (world.player.health < prevHealth - 1.f) { low = std::max(low, 0.5f); high = std::max(high, 0.3f); ms = std::max(ms, 160); }
+    if (Vehicle* v = world.playerVehicle()) {  // engine/road texture while driving fast or off-road
+        float sp = v->speed();
+        if (sp > 8.f && !world.city.onRoad(v->pos.x, v->pos.z) && v->spec().kind == VehicleKind::Car) { low = std::max(low, 0.18f); ms = std::max(ms, 60); }
+        if (v->ctl.handbrake && sp > 10.f) { high = std::max(high, 0.2f); ms = std::max(ms, 60); }
+    }
+    if (ms > 0) platform_->rumble(low, high, ms);
+}
+
 bool Game::writePNG(const std::string& path, int w, int h, const std::vector<uint8_t>& rgb) {
     // Uncompressed (stored) deflate PNG writer: no dependencies.
     static uint32_t crcTable[256];
@@ -1077,9 +1134,9 @@ int Game::run(const LaunchOptions& opt) {
             case Screen::Title: {
                 hudCtx_.titleTime += frameDt;
                 updateSimulation(frameDt, Controls());
-                if (c.menuSelect || input_.wasPressed(Key::Enter)) { screen_ = Screen::Playing; platform_->setMouseCaptured(true); }
-                if (c.quickLoad) { doLoad(); screen_ = Screen::Playing; platform_->setMouseCaptured(true); }
-                if (c.pause) quit_ = true;
+                if (c.menuSelect || input_.wasPressed(Key::Enter) || input_.padWasPressed(PadButton::Start)) { screen_ = Screen::Playing; platform_->setMouseCaptured(true); }
+                if (c.quickLoad || input_.padWasPressed(PadButton::Y)) { doLoad(); screen_ = Screen::Playing; platform_->setMouseCaptured(true); }
+                if (input_.wasPressed(Key::Escape) || input_.padWasPressed(PadButton::B)) quit_ = true;
             } break;
             case Screen::Playing: {
                 if (c.pause) { screen_ = Screen::Paused; hudCtx_.menuIndex = 0; platform_->setMouseCaptured(false); break; }
@@ -1124,15 +1181,18 @@ int Game::run(const LaunchOptions& opt) {
                         default: break;
                     }
                 }
-                if (c.pause) { screen_ = Screen::Playing; platform_->setMouseCaptured(true); hudCtx_.showControls = false; }
+                if (c.pause || c.back) { screen_ = Screen::Playing; platform_->setMouseCaptured(true); hudCtx_.showControls = false; }
             } break;
             case Screen::Map:
-                if (c.map || c.pause) screen_ = Screen::Playing;
+                if (c.map || c.pause || c.back) screen_ = Screen::Playing;
                 break;
         }
         saveStatusTimer_ -= frameDt;
         if (saveStatusTimer_ <= 0) hudCtx_.saveStatus.clear();
         updateCamera(frameDt, screen_ == Screen::Playing ? c : Controls());
+        controllerFeedback(rumbleHealth_);
+        rumbleHealth_ = world.player.health;
+        hudCtx_.gamepad = input_.usingGamepad;
         audio_.update(world, frameDt);
 
         int W, H;
