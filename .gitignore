@@ -15,3 +15,5 @@ selftest_save.sav
 .idea/
 /Build/package/
 /Build/android/
+/Build/pkg-arch/
+/Build/pkg-deb/
