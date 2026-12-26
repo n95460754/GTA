@@ -1,0 +1,28 @@
+# Maintainer: VICE: UNLEASHED project
+# Build from source:  makepkg -si   (inside this directory)
+# Prebuilt package:   sudo pacman -U vice-unleashed-<ver>-1-x86_64.pkg.tar.zst  (from the Releases page)
+pkgname=vice-unleashed
+pkgver=0.7.1
+pkgrel=1
+pkgdesc="Original open-world action game set in the fictional coastal city of Solmar Bay"
+arch=('x86_64')
+url="https://github.com/n95460754/GTA"
+license=('custom')
+depends=('glibc' 'gcc-libs' 'sdl2' 'libglvnd')
+makedepends=('cmake' 'ninja' 'git')
+source=("$pkgname::git+${NGOW_GIT_URL:-https://github.com/n95460754/GTA.git}#branch=${NGOW_GIT_BRANCH:-main}")
+sha256sums=('SKIP')
+
+build() {
+  cmake -S "$srcdir/$pkgname" -B build -G Ninja -DCMAKE_BUILD_TYPE=Release -DNGOW_BUILD_TESTS=OFF
+  cmake --build build
+}
+
+package() {
+  install -Dm755 build/ViceUnleashed "$pkgdir/usr/bin/vice-unleashed"
+  install -d "$pkgdir/usr/share/vice-unleashed/Assets"
+  cp -r "$srcdir/$pkgname/Assets/Textures" "$srcdir/$pkgname/Assets/Models" "$pkgdir/usr/share/vice-unleashed/Assets/"
+  install -Dm644 "$srcdir/$pkgname/packaging/linux/vice-unleashed.desktop" "$pkgdir/usr/share/applications/vice-unleashed.desktop"
+  install -Dm644 "$srcdir/$pkgname/packaging/linux/vice-unleashed.png" "$pkgdir/usr/share/icons/hicolor/256x256/apps/vice-unleashed.png"
+  install -Dm644 "$srcdir/$pkgname/README.md" "$pkgdir/usr/share/doc/$pkgname/README.md"
+}

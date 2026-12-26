@@ -1,0 +1,131 @@
+name: Build and test
+
+on:
+  push:
+    branches: [main, "claude/**"]
+    tags: ["v*"]
+  pull_request:
+  workflow_dispatch:
+
+jobs:
+  linux:
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+      - name: Dependencies
+        run: sudo apt-get update && sudo apt-get install -y ninja-build libsdl2-dev libgl1-mesa-dev xvfb mesa-utils
+      - name: Build
+        run: ./Build/build_linux.sh
+      - name: Unit tests + headless gameplay self-test
+        run: ctest --test-dir Build/linux --output-on-failure
+      - name: Render screenshots (software GL)
+        run: ./Tools/capture_screenshots.sh
+      - name: Build .deb and Arch packages
+        run: |
+          sudo apt-get install -y libarchive-tools zstd python3-pil
+          python3 Tools/package_linux.py
+      - name: Test-install the .deb
+        run: |
+          sudo apt-get install -y ./Build/package/vice-unleashed_*_amd64.deb
+          vice-unleashed --selftest=150
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ViceUnleashed-linux-packages
+          path: |
+            Build/package/*.deb
+            Build/package/*.pkg.tar.zst
+      - name: Attach packages to release (tags only)
+        if: startsWith(github.ref, 'refs/tags/v')
+        uses: softprops/action-gh-release@v2
+        with:
+          files: |
+            Build/package/*.deb
+            Build/package/*.pkg.tar.zst
+      - uses: actions/upload-artifact@v4
+        with:
+          name: screenshots-linux
+          path: Build/screenshots/*.png
+
+  windows-native:
+    # Builds with MSVC and RUNS the unit tests and the gameplay self-test on a real Windows machine.
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Download SDL2 (official VC dev package)
+        shell: pwsh
+        run: |
+          Invoke-WebRequest -Uri https://github.com/libsdl-org/SDL/releases/download/release-2.30.10/SDL2-devel-2.30.10-VC.zip -OutFile sdl2.zip
+          Expand-Archive sdl2.zip -DestinationPath C:\sdl2
+      - name: Configure
+        run: cmake -S . -B Build/msvc -A x64 -DSDL2_DIR=C:/sdl2/SDL2-2.30.10/cmake
+      - name: Build
+        run: cmake --build Build/msvc --config Release
+      - name: Copy SDL2.dll
+        shell: pwsh
+        run: Copy-Item C:\sdl2\SDL2-2.30.10\lib\x64\SDL2.dll Build\msvc\Release\
+      - name: Unit tests
+        run: Build\msvc\Release\ngow_tests.exe
+      - name: Headless gameplay self-test
+        shell: pwsh
+        run: |
+          $p = Start-Process -FilePath Build\msvc\Release\ViceUnleashed.exe -ArgumentList "--selftest=150" -NoNewWindow -Wait -PassThru -RedirectStandardOutput selftest.txt
+          Get-Content selftest.txt
+          if ($p.ExitCode -ne 0) { exit 1 }
+
+  android:
+    # NDK cross build of the APK (arm64-v8a + x86_64), signed with a throwaway debug key.
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - name: Android SDK packages
+        run: yes | "$ANDROID_SDK_ROOT/cmdline-tools/latest/bin/sdkmanager" "platforms;android-34" "build-tools;35.0.0" "ndk;27.2.12479018" > /dev/null
+      - name: Build APK
+        run: |
+          sudo apt-get update && sudo apt-get install -y ninja-build
+          ANDROID_SDK="$ANDROID_SDK_ROOT" python3 Tools/build_android.py --version "${GITHUB_REF_NAME#v}"
+          ls -la Build/package/*.apk
+        if: startsWith(github.ref, 'refs/tags/v')
+      - name: Build APK (branch)
+        run: |
+          sudo apt-get update && sudo apt-get install -y ninja-build
+          ANDROID_SDK="$ANDROID_SDK_ROOT" python3 Tools/build_android.py
+          "$ANDROID_SDK_ROOT/build-tools/35.0.0/apksigner" verify Build/package/*.apk
+        if: ${{ !startsWith(github.ref, 'refs/tags/v') }}
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ViceUnleashed-android-apk
+          path: Build/package/*.apk
+      - name: Attach APK to release (tags only)
+        if: startsWith(github.ref, 'refs/tags/v')
+        uses: softprops/action-gh-release@v2
+        with:
+          files: Build/package/*.apk
+
+  windows-package:
+    # Cross-compiled mingw builds (x64 + x86) packaged as the downloadable zips.
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+      - name: Toolchain
+        run: sudo apt-get update && sudo apt-get install -y ninja-build g++-mingw-w64-x86-64-posix g++-mingw-w64-i686-posix
+      - name: Build and package
+        run: ./Build/package_windows.sh
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ViceUnleashed-windows
+          path: Build/package/*.zip
+      - name: Attach to release (tags only)
+        if: startsWith(github.ref, 'refs/tags/v')
+        uses: softprops/action-gh-release@v2
+        with:
+          files: Build/package/*.zip

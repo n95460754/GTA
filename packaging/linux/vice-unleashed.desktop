@@ -1,0 +1,15 @@
+[Desktop Entry]
+Type=Application
+Name=VICE: UNLEASHED
+GenericName=Open-World Action Game
+Comment=Original open-world action game set in the fictional coastal city of Solmar Bay
+Exec=vice-unleashed
+Icon=vice-unleashed
+Terminal=false
+Categories=Game;ActionGame;
+Keywords=open world;driving;action;city;
+Actions=Legacy;
+
+[Desktop Action Legacy]
+Name=Play with legacy graphics (old PCs)
+Exec=vice-unleashed --legacy
